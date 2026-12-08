@@ -105,14 +105,12 @@
           <div class="game-grid">
             <div class="game-main">
               <div class="question-card"><span id="question">…</span></div>
-              <div class="board-wrap"><canvas id="board"></canvas></div>
-              <div class="dpad" id="dpad" hidden>
-                <button data-dir="up" aria-label="Op">▲</button>
-                <div class="dpad-row">
-                  <button data-dir="left" aria-label="Venstre">◀</button>
-                  <button data-dir="down" aria-label="Ned">▼</button>
-                  <button data-dir="right" aria-label="Højre">▶</button>
+              <div class="play-row">
+                <div class="ginger-rail" id="hud-ginger" hidden>
+                  <span class="hud-label">Ingefær</span>
+                  <div class="gingerbar"><div id="ginger-fill"></div></div>
                 </div>
+                <div class="board-wrap"><canvas id="board"></canvas></div>
               </div>
             </div>
             <aside class="hud" id="hud">
@@ -130,12 +128,18 @@
                 <div class="streakbar"><div id="streak-fill"></div></div>
                 <strong id="streak-count">0/5</strong>
               </div>
-              <div class="hud-block ginger" id="hud-ginger" hidden>
-                <span class="hud-label">Ingefær</span>
-                <div class="gingerbar"><div id="ginger-fill"></div></div>
-              </div>
-              <button id="btn-pause" class="btn btn-secondary">Pause</button>
             </aside>
+          </div>
+          <div class="game-controls">
+            <div class="dpad" id="dpad" hidden>
+              <button data-dir="up" aria-label="Op">▲</button>
+              <div class="dpad-row">
+                <button data-dir="left" aria-label="Venstre">◀</button>
+                <button data-dir="down" aria-label="Ned">▼</button>
+                <button data-dir="right" aria-label="Højre">▶</button>
+              </div>
+            </div>
+            <button id="btn-pause" class="btn btn-secondary">Pause</button>
           </div>
         </section>
       </main>

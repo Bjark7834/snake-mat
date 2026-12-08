@@ -531,6 +531,27 @@ input[type="range"]:focus-visible {
   min-width: 0;
 }
 
+/* The board with the ginger bar beside it, on its left. */
+.play-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ginger-rail {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.ginger-rail[hidden] {
+  display: none;
+}
+
 .question-card {
   background: var(--panel);
   border-radius: var(--radius);
@@ -603,10 +624,12 @@ input[type="range"]:focus-visible {
   grid-column: span 2;
 }
 
-.streakbar {
-  height: 12px;
+/* Answer and ginger bars: the same shape as the bar on the tutorial page. */
+.streakbar,
+.gingerbar {
+  height: 14px;
   border-radius: 999px;
-  background: #0e1f30;
+  background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
   margin: 4px 0 2px;
 }
@@ -614,25 +637,13 @@ input[type="range"]:focus-visible {
 #streak-fill {
   height: 100%;
   width: 0%;
-  background: var(--accent);
+  background: #8bd450;
   border-radius: 999px;
   transition: width 0.18s ease-out;
 }
 
 .streakbar.full #streak-fill {
-  background: var(--accent-2);
-}
-
-.ginger strong {
-  color: #ffcf8a;
-}
-
-.gingerbar {
-  height: 12px;
-  border-radius: 999px;
-  background: #0e1f30;
-  overflow: hidden;
-  margin-top: 6px;
+  filter: brightness(1.15);
 }
 
 #ginger-fill {
@@ -643,8 +654,17 @@ input[type="range"]:focus-visible {
   transition: width 0.1s linear;
 }
 
+/* Arrows and pause sit together at the bottom, arrows on top of the button. */
+.game-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
 #btn-pause {
-  grid-column: 1 / -1;
+  width: min(100%, 260px);
 }
 
 .dpad {
@@ -755,8 +775,18 @@ input[type="range"]:focus-visible {
     grid-column: auto;
   }
 
+  .play-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .ginger-rail {
+    flex: 0 0 118px;
+  }
+
+  /* Leave room for the arrows and pause button that now sit under the board. */
   #board {
-    width: min(100%, 68vh);
+    width: min(100%, calc(100vh - 420px));
   }
 
   #screen-start,
