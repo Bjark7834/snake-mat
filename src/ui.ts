@@ -24,6 +24,7 @@ import {
   state,
 } from "./state";
 import type { MoveKeys } from "./state";
+import { drawSnakeBody, drawSnakeHead, roundRectPath } from "./sprites";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
   document.getElementById(id) as T;
@@ -49,6 +50,12 @@ function speedLabel(movesPerSecond: number): string {
   return name ? SPEED_LABELS[name] : `${movesPerSecond} træk/s`;
 }
 
+/** Tilpas name line: locked cosmetics say what they need instead of a position. */
+function carouselLabel(item: { id: string; name: string; need: number }, at: number, total: number): string {
+  if (!isUnlocked(item.id)) return `${item.name} · låses op ved ${item.need} point`;
+  return total > 1 ? `${item.name} · ${at + 1} af ${total}` : item.name;
+}
+
 export class UI {
   private audio = new AudioEngine();
   private game: SnakeGame | null = null;
@@ -63,6 +70,8 @@ export class UI {
   private capturing: keyof MoveKeys | null = null;
   private swipeStart: { x: number; y: number } | null = null;
   private lastQuestion = "";
+  /** Where each Tilpas carousel is standing; -1 means "follow the saved pick". */
+  private carouselIndex = { skin: -1, theme: -1 };
 
   mount(): void {
     this.audio.setVolumes({
@@ -171,6 +180,7 @@ export class UI {
     this.audio.stopMusic();
     this.game?.destroy();
     this.game = null;
+    this.carouselIndex = { skin: -1, theme: -1 };
     this.renderCustomize();
     this.show("customize");
   }
@@ -625,11 +635,6 @@ export class UI {
       ctx.stroke();
     }
 
-    if (this.tutorialIndex === 0) {
-      this.drawTutorialCircuit(cell, t);
-      return;
-    }
-
     const bob = Math.sin(t * 2.4) * cell * 0.08;
 
     if (this.tutorialIndex === 1 || this.tutorialIndex === 2) {
@@ -670,19 +675,27 @@ export class UI {
       }
     }
 
+    if (this.tutorialIndex === 0) {
+      this.drawTutorialCircuit(cell, t);
+      return;
+    }
+
     const snakeY = 3;
     const offset = 3;
-    ctx.fillStyle = palette.snake;
-    for (let i = 0; i < 4; i++) {
-      const x = ((offset - i + cells * 2) % cells) * cell;
-      ctx.beginPath();
-      ctx.roundRect?.(x + cell * 0.1, snakeY * cell + cell * 0.1, cell * 0.8, cell * 0.8, cell * 0.25);
-      ctx.fill();
+    for (let i = 3; i >= 1; i--) {
+      const x = ((offset - i + cells) % cells) * cell;
+      drawSnakeBody(ctx, x, snakeY * cell, cell, palette.snake);
     }
-    ctx.fillStyle = palette.snakeHead;
-    ctx.beginPath();
-    ctx.arc(((offset + 0.5) % cells) * cell + cell * 0.1, snakeY * cell + cell * 0.5, cell * 0.3, 0, Math.PI * 2);
-    ctx.fill();
+    drawSnakeHead(
+      ctx,
+      offset * cell,
+      snakeY * cell,
+      cell,
+      palette.snakeHead,
+      { x: 1, y: 0 },
+      t * 1000,
+      state.settings.reduceMotion,
+    );
 
     if (this.tutorialIndex === 3) {
       const alpha = 0.28 + Math.abs(Math.sin(t * 2)) * 0.4;
@@ -693,8 +706,8 @@ export class UI {
   }
 
   /**
-   * Page one: the snake drives around a ring, and the arrow is rotated to the
-   * heading it currently faces, so the picture explains steering by itself.
+   * Page one: the snake drives round the edge of a 3 x 3 square, and the arrow
+   * that has always sat above it turns to the heading the snake faces.
    */
   private drawTutorialCircuit(cell: number, t: number): void {
     const canvas = el<HTMLCanvasElement>("tutorial-canvas");
@@ -702,166 +715,258 @@ export class UI {
     if (!ctx) return;
     const palette = paletteOf(state.settings.theme, state.settings.skin);
 
+    // Eight cells make the edge of a 3 x 3 square; the middle stays empty.
+    const left = 3;
+    const top = 3;
     const ring: { x: number; y: number }[] = [];
-    for (let x = 2; x <= 7; x++) ring.push({ x, y: 2 });
-    for (let y = 3; y <= 7; y++) ring.push({ x: 7, y });
-    for (let x = 6; x >= 2; x--) ring.push({ x, y: 7 });
-    for (let y = 6; y >= 3; y--) ring.push({ x: 2, y });
+    for (let x = left; x < left + 3; x++) ring.push({ x, y: top });
+    for (let y = top + 1; y < top + 3; y++) ring.push({ x: left + 2, y });
+    for (let x = left + 1; x >= left; x--) ring.push({ x, y: top + 2 });
+    for (let y = top + 1; y > top; y--) ring.push({ x: left, y });
 
     const count = ring.length;
     // The first frame's timestamp can sit a hair before tutorialStart, so the
     // index is normalised instead of trusting a possibly negative modulo.
-    const head = ((Math.floor(t * 3) % count) + count) % count;
-
-    for (let i = 4; i >= 0; i--) {
-      const part = ring[(head - i + count * 2) % count];
-      ctx.fillStyle = i === 0 ? palette.snakeHead : palette.snake;
-      ctx.beginPath();
-      ctx.roundRect?.(
-        part.x * cell + cell * 0.1,
-        part.y * cell + cell * 0.1,
-        cell * 0.8,
-        cell * 0.8,
-        cell * 0.25,
-      );
-      ctx.fill();
-    }
-
+    const head = ((Math.floor(t * 2.2) % count) + count) % count;
     const headCell = ring[head];
     const previous = ring[(head - 1 + count) % count];
-    const dx = Math.sign(headCell.x - previous.x);
-    const dy = Math.sign(headCell.y - previous.y);
-    const cx = headCell.x * cell + cell / 2;
-    const cy = headCell.y * cell + cell / 2;
+    const dir = {
+      x: Math.sign(headCell.x - previous.x),
+      y: Math.sign(headCell.y - previous.y),
+    };
 
-    // Eyes look the way the snake travels.
-    ctx.fillStyle = "#0d2013";
-    const ox = dy !== 0 ? cell * 0.16 : 0;
-    const oy = dx !== 0 ? cell * 0.16 : 0;
-    for (const sign of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(
-        cx + dx * cell * 0.14 + ox * sign,
-        cy + dy * cell * 0.14 + oy * sign,
-        Math.max(1, cell * 0.075),
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+    for (let i = 3; i >= 1; i--) {
+      const part = ring[(head - i + count * 2) % count];
+      drawSnakeBody(ctx, part.x * cell, part.y * cell, cell, palette.snake);
     }
+    drawSnakeHead(
+      ctx,
+      headCell.x * cell,
+      headCell.y * cell,
+      cell,
+      palette.snakeHead,
+      dir,
+      t * 1000,
+      state.settings.reduceMotion,
+    );
 
-    // Arrow in front of the nose, turned to the current heading.
+    // The arrow keeps its old spot and only turns to the direction of travel.
     ctx.save();
-    ctx.translate(cx + dx * cell * 0.68, cy + dy * cell * 0.68);
-    ctx.rotate(Math.atan2(dy, dx));
-    ctx.fillStyle = "rgba(139, 212, 80, 0.95)";
-    ctx.beginPath();
-    ctx.moveTo(cell * 0.42, 0);
-    ctx.lineTo(-cell * 0.12, cell * 0.32);
-    ctx.lineTo(-cell * 0.12, -cell * 0.32);
-    ctx.closePath();
-    ctx.fill();
+    ctx.translate(canvas.width / 2, cell * 2);
+    ctx.rotate(Math.atan2(dir.y, dir.x));
+    ctx.fillStyle = "rgba(139, 212, 80, 0.85)";
+    ctx.font = `700 ${Math.round(cell * 0.7)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("→", 0, 0);
     ctx.restore();
   }
 
   // ---------- customize ----------
 
-  /** Tilpas: a picture of the snake and a picture of the board, stepped with arrows. */
+  /** Tilpas: the chosen item sits in front, its neighbours peek out behind it. */
   private renderCustomize(): void {
-    const skins = SKINS.filter((skin) => isUnlocked(skin.id));
-    const themes = THEMES.filter((theme) => isUnlocked(theme.id));
-    const skin = skins.find((item) => item.id === state.settings.skin) ?? skins[0] ?? SKINS[0];
-    const theme = themes.find((item) => item.id === state.settings.theme) ?? themes[0] ?? THEMES[0];
-    const skinAt = Math.max(0, skins.indexOf(skin));
-    const themeAt = Math.max(0, themes.indexOf(theme));
+    const skinAt = this.carouselSlot("skin");
+    const themeAt = this.carouselSlot("theme");
+    const skin = SKINS[skinAt];
+    const theme = THEMES[themeAt];
 
-    el("skin-name").textContent =
-      skins.length > 1 ? `${skin.name} · ${skinAt + 1} af ${skins.length}` : skin.name;
-    el("theme-name").textContent =
-      themes.length > 1 ? `${theme.name} · ${themeAt + 1} af ${themes.length}` : theme.name;
+    el("skin-name").textContent = carouselLabel(skin, skinAt, SKINS.length);
+    el("theme-name").textContent = carouselLabel(theme, themeAt, THEMES.length);
 
-    el<HTMLButtonElement>("skin-prev").disabled = skins.length < 2;
-    el<HTMLButtonElement>("skin-next").disabled = skins.length < 2;
-    el<HTMLButtonElement>("theme-prev").disabled = themes.length < 2;
-    el<HTMLButtonElement>("theme-next").disabled = themes.length < 2;
+    el<HTMLButtonElement>("skin-prev").disabled = SKINS.length < 2;
+    el<HTMLButtonElement>("skin-next").disabled = SKINS.length < 2;
+    el<HTMLButtonElement>("theme-prev").disabled = THEMES.length < 2;
+    el<HTMLButtonElement>("theme-next").disabled = THEMES.length < 2;
 
-    this.drawSkinPreview("skin-canvas", theme.boardBg, theme.grid, skin.snake, skin.head, 8);
-    this.drawSkinPreview("theme-canvas", theme.boardBg, theme.grid, skin.snake, skin.head, 12);
+    this.drawCarousel(
+      "skin-canvas",
+      SKINS.length,
+      skinAt,
+      (i) => ({
+        boardBg: theme.boardBg,
+        grid: theme.grid,
+        snake: SKINS[i].snake,
+        head: SKINS[i].head,
+      }),
+      (i) => !isUnlocked(SKINS[i].id),
+    );
+    this.drawCarousel(
+      "theme-canvas",
+      THEMES.length,
+      themeAt,
+      (i) => ({
+        boardBg: THEMES[i].boardBg,
+        grid: THEMES[i].grid,
+        snake: skin.snake,
+        head: skin.head,
+      }),
+      (i) => !isUnlocked(THEMES[i].id),
+    );
+  }
+
+  /** Where a carousel stands: the last item stepped to, else the saved pick. */
+  private carouselSlot(kind: "skin" | "theme"): number {
+    const list = kind === "skin" ? SKINS : THEMES;
+    const stored = this.carouselIndex[kind];
+    if (stored >= 0) return Math.min(stored, list.length - 1);
+    const saved = kind === "skin" ? state.settings.skin : state.settings.theme;
+    const at = list.findIndex((item) => item.id === saved);
+    return at < 0 ? 0 : at;
   }
 
   private stepSkin(step: number): void {
-    const skins = SKINS.filter((skin) => isUnlocked(skin.id));
-    if (skins.length < 2) return;
-    const index = Math.max(0, skins.findIndex((skin) => skin.id === state.settings.skin));
-    state.settings.skin = skins[(index + step + skins.length) % skins.length].id;
-    save();
+    this.carouselIndex.skin = (this.carouselSlot("skin") + step + SKINS.length) % SKINS.length;
+    const skin = SKINS[this.carouselIndex.skin];
+    // A locked skin can be looked at, but only an unlocked one is applied.
+    if (isUnlocked(skin.id)) {
+      state.settings.skin = skin.id;
+      save();
+    }
     this.renderCustomize();
   }
 
   private stepTheme(step: number): void {
-    const themes = THEMES.filter((theme) => isUnlocked(theme.id));
-    if (themes.length < 2) return;
-    const index = Math.max(0, themes.findIndex((theme) => theme.id === state.settings.theme));
-    state.settings.theme = themes[(index + step + themes.length) % themes.length].id;
-    save();
+    this.carouselIndex.theme = (this.carouselSlot("theme") + step + THEMES.length) % THEMES.length;
+    const theme = THEMES[this.carouselIndex.theme];
+    if (isUnlocked(theme.id)) {
+      state.settings.theme = theme.id;
+      save();
+    }
     this.renderCustomize();
   }
 
-  private drawSkinPreview(
+  /** Front card plus its neighbours at the sides, all drawn on one canvas. */
+  private drawCarousel(
     canvasId: string,
-    boardBg: string,
-    grid: string,
-    snake: string,
-    head: string,
-    columns: number,
+    count: number,
+    at: number,
+    colors: (index: number) => { boardBg: string; grid: string; snake: string; head: string },
+    locked: (index: number) => boolean,
   ): void {
     const canvas = el<HTMLCanvasElement>(canvasId);
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const w = canvas.width;
     const h = canvas.height;
-    const cell = w / columns;
-    const rows = Math.ceil(h / cell);
-
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = boardBg;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = grid;
-    ctx.lineWidth = 2;
-    for (let i = 1; i < columns; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * cell, 0);
-      ctx.lineTo(i * cell, h);
-      ctx.stroke();
-    }
-    for (let i = 1; i < rows; i++) {
-      ctx.beginPath();
-      ctx.moveTo(0, i * cell);
-      ctx.lineTo(w, i * cell);
-      ctx.stroke();
-    }
 
-    const snakeY = Math.max(0, Math.floor(rows / 2) - 1);
-    const startX = Math.max(1, Math.round(columns * 0.2));
-    for (let i = 5; i >= 0; i--) {
-      const x = startX + (5 - i);
-      if (x >= columns) break;
-      ctx.fillStyle = i === 0 ? head : snake;
-      ctx.beginPath();
-      ctx.roundRect?.(x * cell + cell * 0.1, snakeY * cell + cell * 0.1, cell * 0.8, cell * 0.8, cell * 0.25);
-      ctx.fill();
-    }
+    const cardW = 214;
+    const cardH = Math.round(cardW * 0.64);
+    const cardY = Math.round((h - cardH) / 2) - 8;
 
-    const px = columns - 2;
-    ctx.fillStyle = "#F5C542";
-    ctx.beginPath();
-    ctx.roundRect?.(px * cell + cell * 0.12, cell * 0.2 + cell * 0.2, cell * 0.76, cell * 0.66, cell * 0.2);
+    for (let dist = 2; dist >= 1; dist--) {
+      // Two steps to each side only makes sense when there are that many items.
+      if (count < dist * 2 + 1) continue;
+      for (const side of [-1, 1]) {
+        const index = (at + side * dist + count * 2) % count;
+        const scale = dist === 1 ? 0.7 : 0.46;
+        const spread = dist === 1 ? 132 : 238;
+        const cw = cardW * scale;
+        const ch = cardH * scale;
+        this.drawCarouselCard(
+          ctx,
+          w / 2 + side * spread - cw / 2,
+          cardY + (cardH - ch) / 2,
+          cw,
+          ch,
+          colors(index),
+          locked(index),
+          dist === 1 ? 0.92 : 0.6,
+        );
+      }
+    }
+    this.drawCarouselCard(ctx, (w - cardW) / 2, cardY, cardW, cardH, colors(at), locked(at), 1);
+  }
+
+  private drawCarouselCard(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    colors: { boardBg: string; grid: string; snake: string; head: string },
+    locked: boolean,
+    alpha: number,
+  ): void {
+    const radius = Math.min(18, w * 0.1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    ctx.fillStyle = colors.boardBg;
+    roundRectPath(ctx, x, y, w, h, radius);
     ctx.fill();
-    ctx.fillStyle = "#2A2000";
-    ctx.font = `700 ${Math.round(cell * 0.42)}px system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("7", px * cell + cell * 0.5, cell * 0.53);
+
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, radius);
+    ctx.clip();
+
+    const cell = w / 8;
+    ctx.strokeStyle = colors.grid;
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + i * cell, y);
+      ctx.lineTo(x + i * cell, y + h);
+      ctx.stroke();
+    }
+    for (let row = 1; row * cell < h; row++) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + row * cell);
+      ctx.lineTo(x + w, y + row * cell);
+      ctx.stroke();
+    }
+
+    const rows = Math.max(1, Math.floor(h / cell));
+    const snakeRow = Math.floor(rows / 2);
+    const headCol = 4;
+    for (let i = 3; i >= 1; i--) {
+      drawSnakeBody(ctx, x + (headCol - i) * cell, y + snakeRow * cell, cell, colors.snake);
+    }
+    drawSnakeHead(
+      ctx,
+      x + headCol * cell,
+      y + snakeRow * cell,
+      cell,
+      colors.head,
+      { x: 1, y: 0 },
+      0,
+      true,
+    );
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.lineWidth = 2;
+    roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, radius);
+    ctx.stroke();
+
+    if (locked) {
+      ctx.fillStyle = "rgba(8, 16, 24, 0.6)";
+      roundRectPath(ctx, x, y, w, h, radius);
+      ctx.fill();
+      this.drawLock(ctx, x + w / 2, y + h / 2, Math.min(w, h) * 0.36);
+    }
+    ctx.restore();
+  }
+
+  /** A padlock over a cosmetic that has not been unlocked yet. */
+  private drawLock(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number): void {
+    const bodyW = size * 1.5;
+    const bodyH = size * 1.15;
+    const bodyY = cy - size * 0.1;
+    ctx.strokeStyle = "#F2F6FA";
+    ctx.lineWidth = Math.max(2, size * 0.2);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, bodyY, size * 0.48, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = "#F2F6FA";
+    roundRectPath(ctx, cx - bodyW / 2, bodyY, bodyW, bodyH, size * 0.26);
+    ctx.fill();
+    ctx.fillStyle = "#1E4B54";
+    ctx.beginPath();
+    ctx.arc(cx, bodyY + bodyH * 0.4, size * 0.16, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // ---------- events ----------

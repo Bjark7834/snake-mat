@@ -2,6 +2,7 @@ import type { GameplayConfig } from "./config";
 import { generateProblem } from "./math";
 import type { SfxName } from "./audio";
 import type { Palette } from "./state";
+import { drawSnakeBody, drawSnakeHead, roundRectPath } from "./sprites";
 
 export interface HudState {
   points: number;
@@ -472,13 +473,19 @@ export class SnakeGame {
 
     for (let i = this.snake.length - 1; i >= 0; i--) {
       const part = this.snake[i];
-      const isHead = i === 0;
-      ctx.fillStyle = isHead ? this.palette.snakeHead : this.palette.snake;
-      this.roundRect(part.x * cell + cell * 0.08, part.y * cell + cell * 0.08, cell * 0.84, cell * 0.84, cell * 0.26);
-      ctx.fill();
-      if (isHead) {
-        this.drawEyes(part.x * cell, part.y * cell, cell);
-        this.drawTongue(part.x * cell, part.y * cell, cell);
+      if (i === 0) {
+        drawSnakeHead(
+          ctx,
+          part.x * cell,
+          part.y * cell,
+          cell,
+          this.palette.snakeHead,
+          this.dir,
+          performance.now(),
+          this.reduceMotion,
+        );
+      } else {
+        drawSnakeBody(ctx, part.x * cell, part.y * cell, cell, this.palette.snake);
       }
     }
 
@@ -526,10 +533,8 @@ export class SnakeGame {
     const cy = first.y * cell + cell / 2;
 
     ctx.globalAlpha = Math.max(0, 1 - p * 1.2);
-    ctx.fillStyle = this.palette.snake;
     for (const part of anim.cells) {
-      this.roundRect(part.x * cell + cell * 0.08, part.y * cell + cell * 0.08, cell * 0.84, cell * 0.84, cell * 0.26);
-      ctx.fill();
+      drawSnakeBody(ctx, part.x * cell, part.y * cell, cell, this.palette.snake);
     }
 
     const snap = Math.min(1, p / 0.5);
@@ -552,53 +557,6 @@ export class SnakeGame {
     ctx.globalAlpha = 1;
   }
 
-  private drawEyes(x: number, y: number, cell: number): void {
-    const ctx = this.ctx;
-    const r = Math.max(1, cell * 0.09);
-    const d = this.dir;
-    const cx = x + cell / 2;
-    const cy = y + cell / 2;
-    const fx = cx + d.x * cell * 0.19;
-    const fy = cy + d.y * cell * 0.19;
-    const ox = d.x !== 0 ? 0 : cell * 0.2;
-    const oy = d.y !== 0 ? 0 : cell * 0.2;
-    ctx.fillStyle = "#0d2013";
-    for (const sign of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(fx + ox * sign, fy + oy * sign, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  /** Purely cosmetic: a forked tongue that flicks out in the direction of travel. */
-  private drawTongue(x: number, y: number, cell: number): void {
-    const ctx = this.ctx;
-    const d = this.dir;
-    const flick = this.reduceMotion ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / 320));
-    const mouthX = x + cell / 2 + d.x * cell * 0.18;
-    const mouthY = y + cell / 2 + d.y * cell * 0.18;
-    const tipX = mouthX + d.x * cell * 0.44 * flick;
-    const tipY = mouthY + d.y * cell * 0.44 * flick;
-    const px = -d.y;
-    const py = d.x;
-    const fork = cell * 0.15;
-    const reach = cell * 0.1 * flick;
-
-    ctx.strokeStyle = "#F2705C";
-    ctx.lineWidth = Math.max(2, cell * 0.095);
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(mouthX, mouthY);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX + px * fork + d.x * reach, tipY + py * fork + d.y * reach);
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX - px * fork + d.x * reach, tipY - py * fork + d.y * reach);
-    ctx.stroke();
-  }
-
   private drawPineapple(x: number, y: number, cell: number, label: string): void {
     const ctx = this.ctx;
     const pad = cell * 0.06;
@@ -614,14 +572,14 @@ export class SnakeGame {
     }
 
     ctx.fillStyle = "#F5C542";
-    this.roundRect(body.x, body.y, body.w, body.h, cell * 0.22);
+    roundRectPath(ctx, body.x, body.y, body.w, body.h, cell * 0.22);
     ctx.fill();
     ctx.strokeStyle = "rgba(90, 60, 0, 0.45)";
     ctx.lineWidth = Math.max(1, cell * 0.035);
     ctx.stroke();
 
     ctx.save();
-    this.roundRect(body.x, body.y, body.w, body.h, cell * 0.22);
+    roundRectPath(ctx, body.x, body.y, body.w, body.h, cell * 0.22);
     ctx.clip();
     ctx.strokeStyle = "rgba(150, 105, 10, 0.35)";
     ctx.lineWidth = Math.max(1, cell * 0.03);
@@ -649,7 +607,7 @@ export class SnakeGame {
     const ctx = this.ctx;
     const pad = cell * 0.2;
     ctx.fillStyle = "#E9E4CE";
-    this.roundRect(x + pad, y + cell * 0.26, cell - pad * 2, cell * 0.62, cell * 0.16);
+    roundRectPath(ctx, x + pad, y + cell * 0.26, cell - pad * 2, cell * 0.62, cell * 0.16);
     ctx.fill();
     ctx.strokeStyle = "#b9b39c";
     ctx.lineWidth = Math.max(1, cell * 0.03);
@@ -683,21 +641,5 @@ export class SnakeGame {
       ctx.arc(cx, cy, cell * 0.09, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-
-  private roundRect(x: number, y: number, w: number, h: number, r: number): void {
-    const ctx = this.ctx;
-    const radius = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + radius, y);
-    ctx.lineTo(x + w - radius, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-    ctx.lineTo(x + w, y + h - radius);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-    ctx.lineTo(x + radius, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-    ctx.lineTo(x, y + radius);
-    ctx.quadraticCurveTo(x, y, x + radius, y);
-    ctx.closePath();
   }
 }
