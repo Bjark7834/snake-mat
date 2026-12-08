@@ -1,0 +1,49 @@
+# Versionshistorik
+
+Hver version gemmes som et git-tag (`v0.1.0`, `v0.2.0`, …), så du altid kan gå tilbage til en tidligere build.
+Versionsnummeret står ét sted i koden: `src/version.ts` (og det samme i `package.json`). Det vises i spillets header.
+
+| Version | Dato | Ændringer |
+| ------- | ---- | --------- |
+<!-- nye versioner indsættes her -->
+| v0.1.0 | 2026-12-08 | Første version: Snake-mat med niveau 0–9, bane 14/17/20, tre hastigheder, 3 eller 5 ananas, ingefær, saks, skins, temaer, indstillinger, pause-menu, tutorial og debug-menu. |
+
+## Sådan laver du en ny version
+
+```bash
+bun run release 0.2 "Kort beskrivelse af ændringen"
+```
+
+Scriptet skriver versionen i `package.json` og `src/version.ts`, tilføjer en linje i tabellen ovenfor, bygger spillet, committer og tagger `v0.2.0`.
+En note er valgfri: `bun run release 0.2.1`.
+
+## Sådan ser du hvilke versioner der findes
+
+```bash
+git tag -l          # alle gemte versioner
+git log --oneline --decorate   # historik med tags
+```
+
+## Sådan går du tilbage til en version
+
+```bash
+# Se på den uden at ændre din nuværende kode:
+git switch --detach v0.1.0
+
+# …eller lav en ny gren ud fra den, så du kan arbejde videre derfra:
+git switch -c restore-0.1 v0.1.0
+
+# Tilbage til nyeste kode igen:
+git switch main
+```
+
+Efter et skift skal du køre `bun install` (hvis `package.json` er ændret) og `bun run build` for at få en `dist/` der matcher versionen.
+
+## Hvis du vil fortryde ændringer uden at skifte version
+
+```bash
+git status              # hvad er ændret
+git restore <fil>       # fortryd ændringer i en fil
+git log --oneline       # find commit'en du vil tilbage til
+git revert <commit>     # lav en ny commit der ruller den tilbage
+```

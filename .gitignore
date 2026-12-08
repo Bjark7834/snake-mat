@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+
+# Freebuff / editor local state
+.freebuff/
+.cloud-attachments/
+.vscode/
+.DS_Store
+Thumbs.db

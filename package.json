@@ -1,0 +1,17 @@
+{
+  "name": "snake-mat",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Snake-mat - a math Snake game for Danish school students",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "release": "bash scripts/release.sh"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.3",
+    "vite": "^5.4.10"
+  }
+}
