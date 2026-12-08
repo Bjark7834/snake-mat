@@ -18,6 +18,10 @@ export interface GameplayConfig {
   gingerCooldownMs: number;
   scissorsIntervalMs: number;
   scissorsSegments: number;
+  /** Quiet moment before the snake starts moving, so a round never begins mid-freeze. */
+  startDelayMs: number;
+  /** Hard mode: a wrong pineapple ends the round instead of growing the snake. */
+  hardMode: boolean;
 }
 
 export const SPEEDS: Record<SpeedName, number> = {
@@ -45,6 +49,8 @@ export const DEFAULT_CONFIG: GameplayConfig = {
   gingerCooldownMs: 10000,
   scissorsIntervalMs: 20000,
   scissorsSegments: 3,
+  startDelayMs: 1600,
+  hardMode: false,
 };
 
 function clamp(value: number, min: number, max: number, fallback: number): number {
@@ -78,6 +84,8 @@ export function sanitizeConfig(raw: Partial<GameplayConfig> | null | undefined):
     gingerCooldownMs: intClamp(raw.gingerCooldownMs, 0, 60000, d.gingerCooldownMs),
     scissorsIntervalMs: intClamp(raw.scissorsIntervalMs, 1000, 120000, d.scissorsIntervalMs),
     scissorsSegments: intClamp(raw.scissorsSegments, 0, 10, d.scissorsSegments),
+    startDelayMs: intClamp(raw.startDelayMs, 0, 5000, d.startDelayMs),
+    hardMode: raw.hardMode === true,
   };
 }
 
@@ -109,4 +117,5 @@ export const DEBUG_NUMBER_FIELDS: DebugNumberField[] = [
   { key: "gingerCooldownMs", label: "Ingefær-cooldown (ms)", min: 0, max: 60000, step: 500 },
   { key: "scissorsIntervalMs", label: "Saks-interval (ms)", min: 1000, max: 120000, step: 500 },
   { key: "scissorsSegments", label: "Saks fjerner led", min: 0, max: 10, step: 1 },
+  { key: "startDelayMs", label: "Startforsinkelse (ms)", min: 0, max: 5000, step: 100 },
 ];

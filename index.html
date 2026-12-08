@@ -30,6 +30,8 @@
           <p class="muted" id="start-summary"></p>
           <p class="muted" id="start-best"></p>
 
+          <button id="btn-hard" class="chip mode-toggle" aria-pressed="false">Hård tilstand: Fra</button>
+
           <div class="btn-col">
             <button id="btn-play" class="btn btn-primary big">Spil</button>
             <button id="btn-tutorial" class="btn">Sådan spiller du</button>
@@ -42,21 +44,39 @@
           <canvas id="tutorial-canvas" width="480" height="300" class="tutorial-canvas"></canvas>
           <p class="tutorial-text" id="tutorial-text"></p>
           <div class="dots" id="tutorial-dots"></div>
-          <div class="btn-row">
+          <div class="btn-row tutorial-actions">
             <button id="tutorial-prev" class="btn">Tilbage</button>
             <button id="tutorial-next" class="btn btn-primary">Næste</button>
-            <button id="tutorial-skip" class="btn btn-ghost" aria-label="Luk">×</button>
+            <button id="tutorial-skip" class="btn" aria-label="Luk">×</button>
           </div>
         </section>
 
         <section class="screen" id="screen-customize" hidden>
           <h2 class="screen-title">Tilpas</h2>
           <p class="muted">Vælg slange og bane til runden.</p>
+
           <div class="section-label">Slange</div>
-          <div class="chip-row" id="skin-list"></div>
+          <div class="carousel">
+            <button class="carousel-arrow" id="skin-prev" aria-label="Forrige slange">‹</button>
+            <div class="carousel-stage">
+              <canvas id="skin-canvas" width="480" height="260" class="carousel-canvas"></canvas>
+              <div class="carousel-name" id="skin-name"></div>
+            </div>
+            <button class="carousel-arrow" id="skin-next" aria-label="Næste slange">›</button>
+          </div>
+
           <div class="section-label">Bane</div>
-          <div class="chip-row" id="theme-list"></div>
-          <canvas id="preview-canvas" width="480" height="260" class="preview-canvas"></canvas>
+          <div class="carousel">
+            <button class="carousel-arrow" id="theme-prev" aria-label="Forrige bane">‹</button>
+            <div class="carousel-stage">
+              <canvas id="theme-canvas" width="480" height="260" class="carousel-canvas"></canvas>
+              <div class="carousel-name" id="theme-name"></div>
+            </div>
+            <button class="carousel-arrow" id="theme-next" aria-label="Næste bane">›</button>
+          </div>
+
+          <p class="muted" id="customize-hint">Flere slanger og baner låses op, når du samler point.</p>
+
           <div class="btn-row">
             <button id="customize-back" class="btn">Tilbage</button>
             <button id="customize-play" class="btn btn-primary big">Spil</button>
@@ -66,8 +86,8 @@
         <section class="screen" id="screen-settings" hidden>
           <h2 class="screen-title">Indstillinger</h2>
           <div id="settings-gameplay"></div>
+          <div id="settings-keys"></div>
           <div id="settings-general"></div>
-          <div id="settings-debug"></div>
           <button id="settings-back" class="btn">Tilbage</button>
         </section>
 
@@ -111,7 +131,8 @@
                 <strong id="streak-count">0/5</strong>
               </div>
               <div class="hud-block ginger" id="hud-ginger" hidden>
-                <span class="hud-label">Ingefær</span><strong id="ginger-count">0,0 s</strong>
+                <span class="hud-label">Ingefær</span>
+                <div class="gingerbar"><div id="ginger-fill"></div></div>
               </div>
               <button id="btn-pause" class="btn btn-secondary">Pause</button>
             </aside>

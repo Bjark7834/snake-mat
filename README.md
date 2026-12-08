@@ -27,7 +27,7 @@ The build in `dist/` is a plain static folder — it can be hosted anywhere. `fi
 
 ## Controls
 
-- **Keyboard:** arrow keys or WASD to steer, `Esc`/`Space` to pause, `Enter` to start or play again.
+- **Keyboard:** the arrow keys always steer; the four WASD keys can be rebound under Indstillinger → Styring (with a reset button). `Esc`/`Space` to pause, `Enter` to start or play again.
 - **Touch:** swipe on the board (threshold 24 px), or use the on-screen direction pad (on by default on touch devices, switchable in settings).
 
 ## What is in the game
@@ -36,14 +36,16 @@ The build in `dist/` is a plain static folder — it can be hosted anywhere. `fi
 - 3 or 5 pineapples on the board, chosen before a round.
 - Board size 14 × 14, 17 × 17 or 20 × 20.
 - Speed Slow (5 moves/s), Medium (8), Fast (11), constant for the whole round.
+- Every round starts with a short countdown ("Klar") before the snake moves, so you can see the board before it goes.
+- **Hård tilstand** on the start screen: a wrong pineapple ends the round immediately instead of growing the snake.
 - Correct answer: +1 point and one step on the streak bar. Every 5 correct answers the snake grows 1 segment, and only then does the bar reset — a wrong answer never empties it.
 - Wrong pineapple: the snake grows 2 segments.
-- Ginger shot: half speed for 6 s, then a 10 s cooldown. Scissors: the snake loses 3 segments (never below 3).
+- Ginger shot: half speed for 6 s, shown as a bar in the HUD that empties, then a 10 s cooldown. Scissors: the snake loses 3 segments (never below 3) with a short cut animation at the tail.
 - There is no goal: a round ends only when you crash, so you play until you die.
 - Pineapples, ginger and scissors never spawn in the three cells straight ahead of the head, so nothing can be swallowed before you have time to react.
 - Ginger eases you down to the slower pace and back up again instead of snapping between speeds.
 - Settings: board size, speed and pineapple count apply from the next round; volume, reduced motion and larger text can be changed at any time, including from the pause menu.
-- Tilpas opens before every round and holds the snake skin and the board theme. Board themes no longer appear in Settings.
+- Tilpas opens before every round and shows the snake and the board as pictures, each stepped through with ‹ › arrows. Board themes no longer appear in Settings.
 - Cosmetics (snake skins, board themes) unlock with total points and are saved in `localStorage`.
 
 ## Versions
@@ -65,4 +67,4 @@ On a new machine: `git clone https://github.com/Bjark7834/snake-mat.git && cd sn
 
 ## Debug menu
 
-Ships in the build. On the start screen, press the **"a" in "Snake" in the logo five times** (the counter resets after 3 seconds without presses), then press **Indstillinger**. A **Debug** entry appears and changes every gameplay value: board size, moves per second, pineapple count, answers per growth, segments per growth, start length, wrong-answer segments, ginger interval/duration/speed factor/cooldown, scissors interval and segments removed, and level. **Nulstil** restores the defaults. Changes apply to the next round.
+Ships in the build. On the start screen, press the **"a" in "Snake" in the logo five times** (the counter resets after 3 seconds without presses). The **Indstillinger** button then turns into **Debug** and opens the debug menu. Leaving the menu turns the button back into Indstillinger, and five new presses are needed. It changes every gameplay value: board size, moves per second, pineapple count, answers per growth, segments per growth, start length, wrong-answer segments, ginger interval/duration/speed factor/cooldown, scissors interval and segments removed, the start delay, and level. **Nulstil** restores the defaults. Changes apply to the next round.

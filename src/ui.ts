@@ -12,6 +12,7 @@ import { AudioEngine } from "./audio";
 import { VERSION_LABEL } from "./version";
 import { HudState, SnakeGame } from "./game";
 import {
+  DEFAULT_KEYS,
   SKINS,
   THEMES,
   highScoreFor,
@@ -22,6 +23,7 @@ import {
   save,
   state,
 } from "./state";
+import type { MoveKeys } from "./state";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
   document.getElementById(id) as T;
@@ -47,10 +49,6 @@ function speedLabel(movesPerSecond: number): string {
   return name ? SPEED_LABELS[name] : `${movesPerSecond} træk/s`;
 }
 
-function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : String(value).replace(".", ",");
-}
-
 export class UI {
   private audio = new AudioEngine();
   private game: SnakeGame | null = null;
@@ -60,6 +58,9 @@ export class UI {
   private tutorialStart = 0;
   private logoPresses = 0;
   private logoLastPress = 0;
+  /** Five presses on the logo's "a" turn the Indstillinger button into Debug until you leave it. */
+  private debugArmed = false;
+  private capturing: keyof MoveKeys | null = null;
   private swipeStart: { x: number; y: number } | null = null;
   private lastQuestion = "";
 
@@ -106,6 +107,14 @@ export class UI {
     const best = highScoreFor(cfg);
     el("start-best").textContent =
       best > 0 ? `Rekord på dette niveau: ${best} point${state.name ? ` (${state.name})` : ""}` : "";
+
+    const hard = el<HTMLButtonElement>("btn-hard");
+    hard.setAttribute("aria-pressed", String(cfg.hardMode));
+    hard.textContent = cfg.hardMode ? "Hård tilstand: Til" : "Hård tilstand: Fra";
+
+    const settings = el("btn-settings");
+    settings.textContent = this.debugArmed ? "Debug" : "Indstillinger";
+    settings.classList.toggle("btn-debug", this.debugArmed);
     for (const button of Array.from(el("level-picker").querySelectorAll<HTMLButtonElement>(".chip"))) {
       button.setAttribute("aria-pressed", String(Number(button.dataset.level) === cfg.level));
     }
@@ -192,6 +201,7 @@ export class UI {
     el("streak-count").textContent = `0/${cfg.answersPerGrowth}`;
     el("streak-fill").style.width = "0%";
     el("hud-ginger").hidden = true;
+    el("ginger-fill").style.width = "0%";
     this.audio.startMusic();
   }
 
@@ -208,9 +218,11 @@ export class UI {
     const ginger = el("hud-ginger");
     if (h.gingerMs > 0) {
       ginger.hidden = false;
-      el("ginger-count").textContent = `${formatNumber(Math.ceil(h.gingerMs / 100) / 10)} s`;
+      const left = h.gingerDurationMs > 0 ? h.gingerMs / h.gingerDurationMs : 0;
+      el("ginger-fill").style.width = `${Math.max(0, Math.min(100, left * 100))}%`;
     } else {
       ginger.hidden = true;
+      el("ginger-fill").style.width = "0%";
     }
   }
 
@@ -267,21 +279,8 @@ export class UI {
 
   private renderSettingsScreen(): void {
     this.renderGameplaySettings(el("settings-gameplay"));
+    this.renderKeySettings(el("settings-keys"));
     this.renderGeneralSettings(el("settings-general"));
-
-    const debugHost = el("settings-debug");
-    debugHost.innerHTML = "";
-    if (state.debugUnlocked) {
-      const button = document.createElement("button");
-      button.className = "btn";
-      button.textContent = "Debug";
-      button.addEventListener("click", () => {
-        this.audio.play("click");
-        this.renderDebug();
-        this.show("debug");
-      });
-      debugHost.append(button);
-    }
   }
 
   private group(title: string, hint?: string): HTMLDivElement {
@@ -451,6 +450,50 @@ export class UI {
     host.append(group);
   }
 
+  /** Four changetable movement keys. The arrow keys always work as well. */
+  private renderKeySettings(host: HTMLElement): void {
+    host.innerHTML = "";
+    const group = this.group(
+      "Styring",
+      "Piletasterne virker altid. Her kan du vælge de fire ekstra taster.",
+    );
+    const grid = document.createElement("div");
+    grid.className = "key-grid";
+    const labels: Record<keyof MoveKeys, string> = {
+      up: "Op",
+      down: "Ned",
+      left: "Venstre",
+      right: "Højre",
+    };
+    const order: (keyof MoveKeys)[] = ["up", "down", "left", "right"];
+    for (const dir of order) {
+      const button = document.createElement("button");
+      button.className = "btn key-btn";
+      button.setAttribute("aria-pressed", String(this.capturing === dir));
+      button.textContent =
+        this.capturing === dir
+          ? "Tryk på en tast…"
+          : `${labels[dir]}: ${state.settings.keys[dir].toUpperCase()}`;
+      button.addEventListener("click", () => {
+        this.audio.play("click");
+        this.capturing = dir;
+        this.renderSettingsScreen();
+      });
+      grid.append(button);
+    }
+    const reset = document.createElement("button");
+    reset.className = "btn";
+    reset.textContent = "Nulstil taster (WASD)";
+    reset.addEventListener("click", () => {
+      this.audio.play("click");
+      state.settings.keys = { ...DEFAULT_KEYS };
+      save();
+      this.renderSettingsScreen();
+    });
+    group.append(grid, reset);
+    host.append(group);
+  }
+
   // ---------- debug ----------
 
   private renderDebug(): void {
@@ -582,6 +625,11 @@ export class UI {
       ctx.stroke();
     }
 
+    if (this.tutorialIndex === 0) {
+      this.drawTutorialCircuit(cell, t);
+      return;
+    }
+
     const bob = Math.sin(t * 2.4) * cell * 0.08;
 
     if (this.tutorialIndex === 1 || this.tutorialIndex === 2) {
@@ -623,7 +671,7 @@ export class UI {
     }
 
     const snakeY = 3;
-    const offset = this.tutorialIndex === 0 ? (t * 1.6) % cells : 3;
+    const offset = 3;
     ctx.fillStyle = palette.snake;
     for (let i = 0; i < 4; i++) {
       const x = ((offset - i + cells * 2) % cells) * cell;
@@ -636,14 +684,6 @@ export class UI {
     ctx.arc(((offset + 0.5) % cells) * cell + cell * 0.1, snakeY * cell + cell * 0.5, cell * 0.3, 0, Math.PI * 2);
     ctx.fill();
 
-    if (this.tutorialIndex === 0) {
-      ctx.fillStyle = "rgba(139, 212, 80, 0.85)";
-      ctx.font = `700 ${Math.round(cell * 0.7)}px system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText("→", w / 2, cell * 2);
-      ctx.fillText("↑ ↓", w / 2, cell * 8.6);
-    }
-
     if (this.tutorialIndex === 3) {
       const alpha = 0.28 + Math.abs(Math.sin(t * 2)) * 0.4;
       ctx.strokeStyle = `rgba(242, 112, 92, ${alpha})`;
@@ -652,86 +692,176 @@ export class UI {
     }
   }
 
-  // ---------- customize ----------
-
-  private renderCustomize(): void {
-    const skinHost = el("skin-list");
-    skinHost.innerHTML = "";
-    skinHost.append(
-      this.chipRow(
-        SKINS.map((skin) => ({
-          label: isUnlocked(skin.id) ? skin.name : `${skin.name} (${skin.need} point)`,
-          pressed: state.settings.skin === skin.id,
-          disabled: !isUnlocked(skin.id),
-          color: skin.snake,
-          onPick: () => {
-            state.settings.skin = skin.id;
-            save();
-            this.renderCustomize();
-          },
-        })),
-      ),
-    );
-
-    const themeHost = el("theme-list");
-    themeHost.innerHTML = "";
-    themeHost.append(
-      this.chipRow(
-        THEMES.map((theme) => ({
-          label: isUnlocked(theme.id) ? theme.name : `${theme.name} (${theme.need} point)`,
-          pressed: state.settings.theme === theme.id,
-          disabled: !isUnlocked(theme.id),
-          color: theme.boardBg,
-          onPick: () => {
-            state.settings.theme = theme.id;
-            save();
-            this.renderCustomize();
-          },
-        })),
-      ),
-    );
-
-    this.drawPreview();
-  }
-
-  private drawPreview(): void {
-    const canvas = el<HTMLCanvasElement>("preview-canvas");
+  /**
+   * Page one: the snake drives around a ring, and the arrow is rotated to the
+   * heading it currently faces, so the picture explains steering by itself.
+   */
+  private drawTutorialCircuit(cell: number, t: number): void {
+    const canvas = el<HTMLCanvasElement>("tutorial-canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const palette = paletteOf(state.settings.theme, state.settings.skin);
+
+    const ring: { x: number; y: number }[] = [];
+    for (let x = 2; x <= 7; x++) ring.push({ x, y: 2 });
+    for (let y = 3; y <= 7; y++) ring.push({ x: 7, y });
+    for (let x = 6; x >= 2; x--) ring.push({ x, y: 7 });
+    for (let y = 6; y >= 3; y--) ring.push({ x: 2, y });
+
+    const count = ring.length;
+    // The first frame's timestamp can sit a hair before tutorialStart, so the
+    // index is normalised instead of trusting a possibly negative modulo.
+    const head = ((Math.floor(t * 3) % count) + count) % count;
+
+    for (let i = 4; i >= 0; i--) {
+      const part = ring[(head - i + count * 2) % count];
+      ctx.fillStyle = i === 0 ? palette.snakeHead : palette.snake;
+      ctx.beginPath();
+      ctx.roundRect?.(
+        part.x * cell + cell * 0.1,
+        part.y * cell + cell * 0.1,
+        cell * 0.8,
+        cell * 0.8,
+        cell * 0.25,
+      );
+      ctx.fill();
+    }
+
+    const headCell = ring[head];
+    const previous = ring[(head - 1 + count) % count];
+    const dx = Math.sign(headCell.x - previous.x);
+    const dy = Math.sign(headCell.y - previous.y);
+    const cx = headCell.x * cell + cell / 2;
+    const cy = headCell.y * cell + cell / 2;
+
+    // Eyes look the way the snake travels.
+    ctx.fillStyle = "#0d2013";
+    const ox = dy !== 0 ? cell * 0.16 : 0;
+    const oy = dx !== 0 ? cell * 0.16 : 0;
+    for (const sign of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(
+        cx + dx * cell * 0.14 + ox * sign,
+        cy + dy * cell * 0.14 + oy * sign,
+        Math.max(1, cell * 0.075),
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+
+    // Arrow in front of the nose, turned to the current heading.
+    ctx.save();
+    ctx.translate(cx + dx * cell * 0.68, cy + dy * cell * 0.68);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = "rgba(139, 212, 80, 0.95)";
+    ctx.beginPath();
+    ctx.moveTo(cell * 0.42, 0);
+    ctx.lineTo(-cell * 0.12, cell * 0.32);
+    ctx.lineTo(-cell * 0.12, -cell * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------- customize ----------
+
+  /** Tilpas: a picture of the snake and a picture of the board, stepped with arrows. */
+  private renderCustomize(): void {
+    const skins = SKINS.filter((skin) => isUnlocked(skin.id));
+    const themes = THEMES.filter((theme) => isUnlocked(theme.id));
+    const skin = skins.find((item) => item.id === state.settings.skin) ?? skins[0] ?? SKINS[0];
+    const theme = themes.find((item) => item.id === state.settings.theme) ?? themes[0] ?? THEMES[0];
+    const skinAt = Math.max(0, skins.indexOf(skin));
+    const themeAt = Math.max(0, themes.indexOf(theme));
+
+    el("skin-name").textContent =
+      skins.length > 1 ? `${skin.name} · ${skinAt + 1} af ${skins.length}` : skin.name;
+    el("theme-name").textContent =
+      themes.length > 1 ? `${theme.name} · ${themeAt + 1} af ${themes.length}` : theme.name;
+
+    el<HTMLButtonElement>("skin-prev").disabled = skins.length < 2;
+    el<HTMLButtonElement>("skin-next").disabled = skins.length < 2;
+    el<HTMLButtonElement>("theme-prev").disabled = themes.length < 2;
+    el<HTMLButtonElement>("theme-next").disabled = themes.length < 2;
+
+    this.drawSkinPreview("skin-canvas", theme.boardBg, theme.grid, skin.snake, skin.head, 8);
+    this.drawSkinPreview("theme-canvas", theme.boardBg, theme.grid, skin.snake, skin.head, 12);
+  }
+
+  private stepSkin(step: number): void {
+    const skins = SKINS.filter((skin) => isUnlocked(skin.id));
+    if (skins.length < 2) return;
+    const index = Math.max(0, skins.findIndex((skin) => skin.id === state.settings.skin));
+    state.settings.skin = skins[(index + step + skins.length) % skins.length].id;
+    save();
+    this.renderCustomize();
+  }
+
+  private stepTheme(step: number): void {
+    const themes = THEMES.filter((theme) => isUnlocked(theme.id));
+    if (themes.length < 2) return;
+    const index = Math.max(0, themes.findIndex((theme) => theme.id === state.settings.theme));
+    state.settings.theme = themes[(index + step + themes.length) % themes.length].id;
+    save();
+    this.renderCustomize();
+  }
+
+  private drawSkinPreview(
+    canvasId: string,
+    boardBg: string,
+    grid: string,
+    snake: string,
+    head: string,
+    columns: number,
+  ): void {
+    const canvas = el<HTMLCanvasElement>(canvasId);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = palette.boardBg;
+    const cell = w / columns;
+    const rows = Math.ceil(h / cell);
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = boardBg;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = palette.grid;
-    const cell = w / 12;
-    for (let i = 1; i < 12; i++) {
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 2;
+    for (let i = 1; i < columns; i++) {
       ctx.beginPath();
       ctx.moveTo(i * cell, 0);
       ctx.lineTo(i * cell, h);
       ctx.stroke();
     }
-    for (let i = 1; i < Math.ceil(h / cell); i++) {
+    for (let i = 1; i < rows; i++) {
       ctx.beginPath();
       ctx.moveTo(0, i * cell);
       ctx.lineTo(w, i * cell);
       ctx.stroke();
     }
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i === 0 ? palette.snakeHead : palette.snake;
+
+    const snakeY = Math.max(0, Math.floor(rows / 2) - 1);
+    const startX = Math.max(1, Math.round(columns * 0.2));
+    for (let i = 5; i >= 0; i--) {
+      const x = startX + (5 - i);
+      if (x >= columns) break;
+      ctx.fillStyle = i === 0 ? head : snake;
       ctx.beginPath();
-      ctx.roundRect?.(cell * (3 + i) + cell * 0.1, cell * 4 + cell * 0.1, cell * 0.8, cell * 0.8, cell * 0.25);
+      ctx.roundRect?.(x * cell + cell * 0.1, snakeY * cell + cell * 0.1, cell * 0.8, cell * 0.8, cell * 0.25);
       ctx.fill();
     }
+
+    const px = columns - 2;
     ctx.fillStyle = "#F5C542";
     ctx.beginPath();
-    ctx.roundRect?.(cell * 9 + cell * 0.12, cell * 2 + cell * 0.2, cell * 0.76, cell * 0.66, cell * 0.2);
+    ctx.roundRect?.(px * cell + cell * 0.12, cell * 0.2 + cell * 0.2, cell * 0.76, cell * 0.66, cell * 0.2);
     ctx.fill();
     ctx.fillStyle = "#2A2000";
     ctx.font = `700 ${Math.round(cell * 0.42)}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("7", cell * 9.5, cell * 2.54);
+    ctx.fillText("7", px * cell + cell * 0.5, cell * 0.53);
   }
 
   // ---------- events ----------
@@ -758,8 +888,19 @@ export class UI {
     });
     el("btn-settings").addEventListener("click", () => {
       this.audio.play("click");
+      if (this.debugArmed) {
+        this.renderDebug();
+        this.show("debug");
+        return;
+      }
       this.renderSettingsScreen();
       this.show("settings");
+    });
+    el("btn-hard").addEventListener("click", () => {
+      this.audio.play("click");
+      state.config = sanitizeConfig({ ...state.config, hardMode: !state.config.hardMode });
+      save();
+      this.renderStart();
     });
     el("settings-back").addEventListener("click", () => {
       this.audio.play("click");
@@ -768,6 +909,22 @@ export class UI {
     el("customize-back").addEventListener("click", () => {
       this.audio.play("click");
       this.show("start");
+    });
+    el("skin-prev").addEventListener("click", () => {
+      this.audio.play("click");
+      this.stepSkin(-1);
+    });
+    el("skin-next").addEventListener("click", () => {
+      this.audio.play("click");
+      this.stepSkin(1);
+    });
+    el("theme-prev").addEventListener("click", () => {
+      this.audio.play("click");
+      this.stepTheme(-1);
+    });
+    el("theme-next").addEventListener("click", () => {
+      this.audio.play("click");
+      this.stepTheme(1);
     });
 
     el("tutorial-prev").addEventListener("click", () => {
@@ -818,8 +975,10 @@ export class UI {
       this.renderStart();
     });
     el("debug-back").addEventListener("click", () => {
-      this.renderSettingsScreen();
-      this.show("settings");
+      this.audio.play("click");
+      // Leaving Debug disarms it: five new presses on the logo are needed.
+      this.debugArmed = false;
+      this.show("start");
     });
 
     const dpad = el("dpad");
@@ -864,12 +1023,30 @@ export class UI {
     this.logoPresses += 1;
     if (this.logoPresses >= 5) {
       this.logoPresses = 0;
-      state.debugUnlocked = true;
-      save();
+      this.debugArmed = true;
+      this.renderStart();
     }
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    if (this.capturing) {
+      event.preventDefault();
+      const dir = this.capturing;
+      this.capturing = null;
+      if (event.key !== "Escape" && /^[a-z0-9]$/i.test(event.key)) {
+        const next = event.key.toLowerCase();
+        const keys = state.settings.keys;
+        const other = (Object.keys(keys) as (keyof MoveKeys)[]).find(
+          (candidate) => keys[candidate] === next && candidate !== dir,
+        );
+        if (other) keys[other] = keys[dir];
+        keys[dir] = next;
+        save();
+      }
+      this.renderSettingsScreen();
+      return;
+    }
+
     const target = event.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")) {
       return;
@@ -886,21 +1063,19 @@ export class UI {
         return;
       }
       if (pauseOpen || endOpen) return;
+      const keys = state.settings.keys;
       const map: Record<string, [number, number]> = {
         ArrowUp: [0, -1],
         ArrowDown: [0, 1],
         ArrowLeft: [-1, 0],
         ArrowRight: [1, 0],
-        w: [0, -1],
-        s: [0, 1],
-        a: [-1, 0],
-        d: [1, 0],
-        W: [0, -1],
-        S: [0, 1],
-        A: [-1, 0],
-        D: [1, 0],
+        [keys.up]: [0, -1],
+        [keys.down]: [0, 1],
+        [keys.left]: [-1, 0],
+        [keys.right]: [1, 0],
       };
-      const dir = map[event.key];
+      const pressed = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const dir = map[pressed];
       if (dir) {
         event.preventDefault();
         this.game?.turn(dir[0], dir[1]);

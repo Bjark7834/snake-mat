@@ -11,6 +11,7 @@ export interface HudState {
   streak: number;
   streakGoal: number;
   gingerMs: number;
+  gingerDurationMs: number;
   movesPerSecond: number;
 }
 
@@ -71,6 +72,9 @@ export class SnakeGame {
   private gingerUntil = 0;
   private gingerReadyAt = 0;
   private scissorsReadyAt = 0;
+  /** Movement starts here, so every round opens with a short countdown. */
+  private moveFrom = 0;
+  private cutAnim: { start: number; cells: Cell[] } | null = null;
   private shakeUntil = 0;
   private hudAt = 0;
   private readonly observer?: ResizeObserver;
@@ -120,6 +124,8 @@ export class SnakeGame {
     this.gingerUntil = 0;
 
     const now = performance.now();
+    this.moveFrom = now + this.cfg.startDelayMs;
+    this.cutAnim = null;
     this.gingerReadyAt = now + this.cfg.gingerIntervalMs;
     this.scissorsReadyAt = now + this.cfg.scissorsIntervalMs;
 
@@ -164,6 +170,14 @@ export class SnakeGame {
 
   private frame = (time: number): void => {
     if (this.status !== "running") return;
+    if (time < this.moveFrom) {
+      this.lastFrame = time;
+      this.accumulator = 0;
+      this.render();
+      this.pushHud(time);
+      this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
     const delta = this.lastFrame ? Math.min(250, time - this.lastFrame) : 16;
     this.lastFrame = time;
     this.accumulator += delta;
@@ -251,10 +265,13 @@ export class SnakeGame {
     }
     if (this.scissors && this.scissors.x === head.x && this.scissors.y === head.y) {
       this.scissors = null;
-      let removed = 0;
-      while (removed < this.cfg.scissorsSegments && this.snake.length > MIN_LENGTH) {
-        this.snake.pop();
-        removed++;
+      const removed: Cell[] = [];
+      while (removed.length < this.cfg.scissorsSegments && this.snake.length > MIN_LENGTH) {
+        const part = this.snake.pop();
+        if (part) removed.push(part);
+      }
+      if (!this.reduceMotion && removed.length > 0) {
+        this.cutAnim = { start: now, cells: removed };
       }
       this.hooks.onSfx("scissors");
       this.pushHud(now, true);
@@ -276,9 +293,15 @@ export class SnakeGame {
         this.hooks.onSfx("grow");
       }
     } else {
+      this.hooks.onSfx("wrong");
+      if (this.cfg.hardMode) {
+        // Hard mode: one wrong pineapple is the end of the round.
+        this.pushHud(now, true);
+        this.finish();
+        return;
+      }
       this.pendingGrowth += this.cfg.wrongAnswerSegments;
       if (!this.reduceMotion) this.shakeUntil = now + 260;
-      this.hooks.onSfx("wrong");
     }
 
     this.newProblem();
@@ -379,6 +402,7 @@ export class SnakeGame {
       streak: this.streak,
       streakGoal: this.cfg.answersPerGrowth,
       gingerMs: Math.max(0, this.gingerUntil - now),
+      gingerDurationMs: this.cfg.gingerDurationMs,
       movesPerSecond: this.cfg.movesPerSecond,
     };
   }
@@ -458,7 +482,74 @@ export class SnakeGame {
       }
     }
 
+    this.drawCut(cell, performance.now());
+    if (performance.now() < this.moveFrom) {
+      this.drawCountdown(cell, this.moveFrom - performance.now());
+    }
+
     ctx.restore();
+  }
+
+  /** The few seconds before the snake moves: a big number and a "Klar" hint. */
+  private drawCountdown(cell: number, msLeft: number): void {
+    const ctx = this.ctx;
+    const size = this.canvas.width;
+    ctx.fillStyle = "rgba(6, 15, 24, 0.55)";
+    ctx.fillRect(0, 0, size, size);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${Math.round(cell * 2.2)}px system-ui, sans-serif`;
+    ctx.fillText(String(Math.max(1, Math.ceil(msLeft / 1000))), size / 2, size / 2 - cell * 0.35);
+    ctx.fillStyle = "rgba(242, 246, 250, 0.85)";
+    ctx.font = `600 ${Math.round(cell * 0.5)}px system-ui, sans-serif`;
+    ctx.fillText("Klar", size / 2, size / 2 + cell * 1.2);
+  }
+
+  /**
+   * Scissors are eaten at the tail: the removed segments fade out where they
+   * were and a pair of scissors snaps shut over the cut.
+   */
+  private drawCut(cell: number, now: number): void {
+    const anim = this.cutAnim;
+    if (!anim) return;
+    const life = 640;
+    const elapsed = now - anim.start;
+    if (elapsed >= life) {
+      this.cutAnim = null;
+      return;
+    }
+    const ctx = this.ctx;
+    const p = elapsed / life;
+    const first = anim.cells[0];
+    const cx = first.x * cell + cell / 2;
+    const cy = first.y * cell + cell / 2;
+
+    ctx.globalAlpha = Math.max(0, 1 - p * 1.2);
+    ctx.fillStyle = this.palette.snake;
+    for (const part of anim.cells) {
+      this.roundRect(part.x * cell + cell * 0.08, part.y * cell + cell * 0.08, cell * 0.84, cell * 0.84, cell * 0.26);
+      ctx.fill();
+    }
+
+    const snap = Math.min(1, p / 0.5);
+    const open = (1 - snap) * 0.6 + 0.06;
+    const tip = cell * 0.62;
+    ctx.globalAlpha = p < 0.75 ? 1 : Math.max(0, (1 - p) / 0.25);
+    ctx.strokeStyle = "#E4EAF1";
+    ctx.lineWidth = Math.max(2, cell * 0.12);
+    ctx.lineCap = "round";
+    for (const sign of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx - cell * 0.55, cy);
+      ctx.lineTo(cx - cell * 0.55 + Math.cos(sign * open) * tip, cy + Math.sin(sign * open) * tip);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#F2705C";
+    ctx.beginPath();
+    ctx.arc(cx - cell * 0.55, cy, cell * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   private drawEyes(x: number, y: number, cell: number): void {
@@ -486,15 +577,15 @@ export class SnakeGame {
     const flick = this.reduceMotion ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / 320));
     const mouthX = x + cell / 2 + d.x * cell * 0.18;
     const mouthY = y + cell / 2 + d.y * cell * 0.18;
-    const tipX = mouthX + d.x * cell * 0.34 * flick;
-    const tipY = mouthY + d.y * cell * 0.34 * flick;
+    const tipX = mouthX + d.x * cell * 0.44 * flick;
+    const tipY = mouthY + d.y * cell * 0.44 * flick;
     const px = -d.y;
     const py = d.x;
-    const fork = cell * 0.11;
-    const reach = cell * 0.07 * flick;
+    const fork = cell * 0.15;
+    const reach = cell * 0.1 * flick;
 
     ctx.strokeStyle = "#F2705C";
-    ctx.lineWidth = Math.max(1.4, cell * 0.07);
+    ctx.lineWidth = Math.max(2, cell * 0.095);
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(mouthX, mouthY);

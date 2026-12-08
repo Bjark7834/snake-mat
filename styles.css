@@ -61,7 +61,6 @@ body.larger-text {
 }
 
 .logo-hit {
-  cursor: pointer;
   color: var(--accent);
 }
 
@@ -243,6 +242,104 @@ input[type="range"]:focus-visible {
   min-height: 56px;
 }
 
+/* Hard mode sits on the start screen as an on/off pill. */
+.mode-toggle {
+  width: 100%;
+}
+
+#btn-settings.btn-debug {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+
+/* ---------- key bindings ---------- */
+
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.key-btn {
+  font-size: 15px;
+  padding: 10px 12px;
+}
+
+.key-btn[aria-pressed="true"] {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+
+/* ---------- carousel (Tilpas) ---------- */
+
+.carousel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.carousel-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.carousel-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  background: #0e1f30;
+  border: 2px solid #2c4c6b;
+  display: block;
+}
+
+.carousel-name {
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.carousel-arrow {
+  flex: 0 0 auto;
+  font-size: 26px;
+  line-height: 1;
+  width: 46px;
+  height: 62px;
+  border-radius: 12px;
+  border: 2px solid #2c4c6b;
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.carousel-arrow:active {
+  transform: translateY(1px);
+}
+
+.carousel-arrow[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.carousel-arrow:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+/* The three tutorial buttons share one width. */
+#screen-tutorial .tutorial-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#tutorial-skip {
+  font-size: 24px;
+  line-height: 1;
+}
+
 .btn-col {
   display: flex;
   flex-direction: column;
@@ -262,8 +359,7 @@ input[type="range"]:focus-visible {
 
 /* ---------- tutorial ---------- */
 
-.tutorial-canvas,
-.preview-canvas {
+.tutorial-canvas {
   width: 100%;
   max-width: 480px;
   align-self: center;
@@ -277,13 +373,6 @@ input[type="range"]:focus-visible {
   text-align: center;
   font-size: 17px;
   min-height: 3em;
-}
-
-#tutorial-skip {
-  min-width: 48px;
-  padding: 8px 14px;
-  font-size: 20px;
-  line-height: 1;
 }
 
 .dots {
@@ -495,6 +584,22 @@ input[type="range"]:focus-visible {
 
 .ginger strong {
   color: #ffcf8a;
+}
+
+.gingerbar {
+  height: 12px;
+  border-radius: 999px;
+  background: #0e1f30;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+#ginger-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ffcf8a, #e9963f);
+  border-radius: 999px;
+  transition: width 0.1s linear;
 }
 
 #btn-pause {

@@ -1,5 +1,15 @@
 import { DEFAULT_CONFIG, GameplayConfig, sanitizeConfig } from "./config";
 
+/** The four changeable movement keys. Arrow keys always work on top of these. */
+export interface MoveKeys {
+  up: string;
+  down: string;
+  left: string;
+  right: string;
+}
+
+export const DEFAULT_KEYS: MoveKeys = { up: "w", down: "s", left: "a", right: "d" };
+
 export interface Settings {
   master: number;
   music: number;
@@ -9,6 +19,7 @@ export interface Settings {
   theme: string;
   skin: string;
   dpad: boolean;
+  keys: MoveKeys;
 }
 
 export interface Palette {
@@ -72,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "lagune",
   skin: "klassisk",
   dpad: isTouchDevice(),
+  keys: { ...DEFAULT_KEYS },
 };
 
 export interface SaveData {
@@ -81,7 +93,6 @@ export interface SaveData {
   highScores: Record<string, number>;
   settings: Settings;
   config: GameplayConfig;
-  debugUnlocked: boolean;
 }
 
 function defaultConfig(): GameplayConfig {
@@ -99,8 +110,31 @@ const defaults: SaveData = {
   highScores: {},
   settings: { ...DEFAULT_SETTINGS },
   config: defaultConfig(),
-  debugUnlocked: false,
 };
+
+/** Restores saved movement keys and keeps them one-letter and unique. */
+function sanitizeKeys(raw: unknown): MoveKeys {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const pick = (value: unknown, fallback: string): string =>
+    typeof value === "string" && /^[a-z0-9]$/i.test(value) ? value.toLowerCase() : fallback;
+  const result: MoveKeys = {
+    up: pick(source.up, DEFAULT_KEYS.up),
+    down: pick(source.down, DEFAULT_KEYS.down),
+    left: pick(source.left, DEFAULT_KEYS.left),
+    right: pick(source.right, DEFAULT_KEYS.right),
+  };
+  const order: (keyof MoveKeys)[] = ["up", "down", "left", "right"];
+  const seen = new Set<string>();
+  for (const dir of order) {
+    let key = result[dir];
+    if (seen.has(key)) {
+      key = order.map((d) => DEFAULT_KEYS[d]).find((k) => !seen.has(k)) ?? key;
+      result[dir] = key;
+    }
+    seen.add(key);
+  }
+  return result;
+}
 
 function load(): SaveData {
   try {
@@ -122,9 +156,9 @@ function load(): SaveData {
         theme: THEMES.some((t) => t.id === settings.theme) ? settings.theme : DEFAULT_SETTINGS.theme,
         skin: SKINS.some((s) => s.id === settings.skin) ? settings.skin : DEFAULT_SETTINGS.skin,
         dpad: !!settings.dpad,
+        keys: sanitizeKeys(settings.keys),
       },
       config: sanitizeConfig(parsed.config),
-      debugUnlocked: !!parsed.debugUnlocked,
     };
   } catch {
     return structuredCloneish(defaults);
