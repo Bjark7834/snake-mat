@@ -6,6 +6,7 @@ Versionsnummeret står ét sted i koden: `src/version.ts` (og det samme i `packa
 | Version | Dato | Ændringer |
 | ------- | ---- | --------- |
 <!-- nye versioner indsættes her -->
+| v0.3.2 | 2026-12-08 | Centreret X-tegnet som kryds, tredje tutorial-side med kørende slange der spiser 7-ananassen og fylder svar-baren, ny tekst, ingefær- og sakse-sprite i teksten |
 | v0.3.1 | 2026-12-08 | Tutorial page 1 snake circles a 3x3 square, in-game snake art everywhere, coverflow carousels with locks, bigger centred × |
 | v0.3.0 | 2026-12-08 | Tutorial med kørende slange og drejende pil, karussel i Tilpas, debug via logo, større tunge, ingefærbar, saksanimation, egne WASD-taster, nedtælling ved start og hård tilstand |
 | v0.2.0 | 2026-12-08 | Tilpas før hver runde, ingen mål, sikre spawns, blødere ingefær, tunge og tutorial-rettelser |

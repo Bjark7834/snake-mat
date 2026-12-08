@@ -24,7 +24,7 @@ import {
   state,
 } from "./state";
 import type { MoveKeys } from "./state";
-import { drawSnakeBody, drawSnakeHead, roundRectPath } from "./sprites";
+import { drawGinger, drawScissors, drawSnakeBody, drawSnakeHead, roundRectPath } from "./sprites";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
   document.getElementById(id) as T;
@@ -41,9 +41,16 @@ type ScreenName = (typeof SCREENS)[number];
 const TUTORIAL_PAGES: string[] = [
   "Styr slangen med piletasterne, WASD eller ved at swipe på banen.",
   "Regnestykket står øverst. Find den ananas, hvor tallet er svaret.",
-  "Fem rigtige svar gør slangen en længere.",
+  "Fem rigtige svar gør slangen længere. forkert svar gør slangen 2 længere eller slutter spillet hvis hård tilstand er på",
   "Pas på væggene og din egen hale. Ingefær gør dig langsommere, saks gør dig kortere.",
 ];
+
+interface AnswerDemo {
+  path: { x: number; y: number }[];
+  head: number;
+  eaten: boolean;
+  filled: number;
+}
 
 function speedLabel(movesPerSecond: number): string {
   const name = speedNameOf(movesPerSecond);
@@ -591,7 +598,7 @@ export class UI {
   }
 
   private renderTutorial(): void {
-    el("tutorial-text").textContent = TUTORIAL_PAGES[this.tutorialIndex];
+    this.renderTutorialText();
     const dots = el("tutorial-dots");
     dots.innerHTML = "";
     TUTORIAL_PAGES.forEach((_, index) => {
@@ -602,6 +609,40 @@ export class UI {
     el<HTMLButtonElement>("tutorial-prev").disabled = this.tutorialIndex === 0;
     el("tutorial-next").textContent =
       this.tutorialIndex === TUTORIAL_PAGES.length - 1 ? "Spil nu" : "Næste";
+  }
+
+  /**
+   * The last page names ginger and scissors, so their sprites sit right after
+   * the name, drawn with the same functions as on the board.
+   */
+  private renderTutorialText(): void {
+    const host = el("tutorial-text");
+    host.textContent = "";
+    if (this.tutorialIndex !== TUTORIAL_PAGES.length - 1) {
+      host.textContent = TUTORIAL_PAGES[this.tutorialIndex];
+      return;
+    }
+    host.append(
+      "Pas på væggene og din egen hale. ingefær",
+      this.inlineSprite("ginger"),
+      " gør dig langsommere, saks",
+      this.inlineSprite("scissors"),
+      " gør dig kortere.",
+    );
+  }
+
+  private inlineSprite(kind: "ginger" | "scissors"): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 48;
+    canvas.className = "sprite-inline";
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      if (kind === "ginger") drawGinger(ctx, 0, 0, 48);
+      else drawScissors(ctx, 0, 0, 48);
+    }
+    return canvas;
   }
 
   private tutorialLoop = (time: number): void => {
@@ -635,7 +676,7 @@ export class UI {
       ctx.stroke();
     }
 
-    const bob = Math.sin(t * 2.4) * cell * 0.08;
+    const demo = this.tutorialIndex === 2 ? this.answerDemoState(t) : null;
 
     if (this.tutorialIndex === 1 || this.tutorialIndex === 2) {
       ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -653,30 +694,36 @@ export class UI {
       { x: 7, y: 5, value: "8", right: false },
     ];
     for (const pineapple of pineapples) {
+      // Once the demo snake has eaten the right answer it stays gone until the
+      // loop starts over.
+      if (demo?.eaten && pineapple.right) continue;
       const px = pineapple.x * cell;
       const py = pineapple.y * cell;
       const isTarget = this.tutorialIndex >= 1 && pineapple.right;
-      const lift = isTarget && this.tutorialIndex === 2 ? -Math.abs(bob) : 0;
       ctx.fillStyle = isTarget ? "#FFD862" : "#F5C542";
       ctx.beginPath();
-      ctx.roundRect?.(px + cell * 0.12, py + cell * 0.2 + lift, cell * 0.76, cell * 0.66, cell * 0.2);
+      ctx.roundRect?.(px + cell * 0.12, py + cell * 0.2, cell * 0.76, cell * 0.66, cell * 0.2);
       ctx.fill();
       ctx.fillStyle = "#2A2000";
       ctx.font = `700 ${Math.round(cell * 0.4)}px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(pineapple.value, px + cell * 0.5, py + cell * 0.54 + lift);
+      ctx.fillText(pineapple.value, px + cell * 0.5, py + cell * 0.54);
       if (isTarget) {
         ctx.strokeStyle = "#8BD450";
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(px + cell * 0.5, py + cell * 0.5 + lift, cell * 0.56, 0, Math.PI * 2);
+        ctx.arc(px + cell * 0.5, py + cell * 0.5, cell * 0.56, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
 
     if (this.tutorialIndex === 0) {
       this.drawTutorialCircuit(cell, t);
+      return;
+    }
+    if (demo) {
+      this.drawAnswerDemo(cell, t, demo);
       return;
     }
 
@@ -760,6 +807,91 @@ export class UI {
     ctx.textBaseline = "middle";
     ctx.fillText("→", 0, 0);
     ctx.restore();
+  }
+
+  /** Third page: the snake walks right, turns up into the 7, eats it and grows. */
+  private drawAnswerDemo(cell: number, t: number, demo: AnswerDemo): void {
+    const canvas = el<HTMLCanvasElement>("tutorial-canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const palette = paletteOf(state.settings.theme, state.settings.skin);
+
+    const length = demo.eaten ? 5 : 4;
+    for (let i = length - 1; i >= 1; i--) {
+      const part = demo.path[demo.head - i];
+      if (!part) continue;
+      drawSnakeBody(ctx, part.x * cell, part.y * cell, cell, palette.snake);
+    }
+    const headCell = demo.path[demo.head];
+    const before = demo.path[Math.max(0, demo.head - 1)];
+    drawSnakeHead(
+      ctx,
+      headCell.x * cell,
+      headCell.y * cell,
+      cell,
+      palette.snakeHead,
+      { x: Math.sign(headCell.x - before.x), y: Math.sign(headCell.y - before.y) },
+      t * 1000,
+      state.settings.reduceMotion,
+    );
+
+    this.drawTutorialStreakBar(cell, demo.filled);
+  }
+
+  /**
+   * The five-answer bar from the game, on the right of the picture: four of five
+   * filled while the snake walks, the fifth filling when it eats the 7.
+   */
+  private drawTutorialStreakBar(cell: number, filled: number): void {
+    const canvas = el<HTMLCanvasElement>("tutorial-canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const x = cell * 6.2;
+    const y = cell * 0.6;
+    const w = cell * 3.2;
+    const h = cell * 0.3;
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    roundRectPath(ctx, x, y, w, h, h / 2);
+    ctx.fill();
+
+    const part = (w * filled) / 5;
+    if (part > 0) {
+      ctx.fillStyle = "#8BD450";
+      roundRectPath(ctx, x, y, Math.max(h, part), h, h / 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = "#F2F6FA";
+    ctx.font = `700 ${Math.round(cell * 0.34)}px system-ui, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(`${filled}/5`, x, y + h + cell * 0.12);
+  }
+
+  /** Walk, turn up, eat, hold, repeat: the timing behind the third page. */
+  private answerDemoState(t: number): AnswerDemo {
+    const path = [
+      { x: 1, y: 5 },
+      { x: 2, y: 5 },
+      { x: 3, y: 5 },
+      { x: 4, y: 5 },
+      { x: 5, y: 5 },
+      { x: 6, y: 5 },
+      { x: 6, y: 4 },
+      { x: 6, y: 3 },
+      { x: 6, y: 2 },
+    ];
+    const startHead = 3;
+    const leadMs = 700;
+    const stepMs = 320;
+    const holdMs = 1700;
+    const moves = path.length - 1 - startHead;
+    const cycle = leadMs + moves * stepMs + holdMs;
+    const phase = (t * 1000) % cycle;
+    const taken = Math.max(0, Math.min(moves, Math.floor((phase - leadMs) / stepMs)));
+    const eaten = taken >= moves;
+    return { path, head: startHead + taken, eaten, filled: eaten ? 5 : 4 };
   }
 
   // ---------- customize ----------

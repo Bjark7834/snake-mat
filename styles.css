@@ -339,14 +339,46 @@ input[type="range"]:focus-visible {
   min-width: 0;
 }
 
-/* The button centres the glyph itself, so the middle of the × is the middle of the button. */
+/* The × is drawn as two centred bars, so its middle is the middle of the button. */
 #tutorial-skip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  font-size: 34px;
-  line-height: 1;
+}
+
+.x-mark {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.x-mark::before,
+.x-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.x-mark::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.x-mark::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* Ginger and scissors shown inline after their name on the last tutorial page. */
+#tutorial-text .sprite-inline {
+  width: 26px;
+  height: 26px;
+  vertical-align: -7px;
 }
 
 .btn-col {
