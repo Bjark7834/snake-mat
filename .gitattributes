@@ -1,0 +1,17 @@
+# Normalise line endings: LF in the repository and in every working copy,
+# on Windows, macOS and Linux alike. Keeps diffs clean and stops churn.
+* text=auto eol=lf
+
+# Shell scripts must stay LF to remain executable on Unix.
+*.sh text eol=lf
+
+# Binaries: never converted, never diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
