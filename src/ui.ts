@@ -24,7 +24,14 @@ import {
   state,
 } from "./state";
 import type { MoveKeys } from "./state";
-import { drawGinger, drawScissors, drawSnakeBody, drawSnakeHead, roundRectPath } from "./sprites";
+import {
+  drawGinger,
+  drawPineapple,
+  drawScissors,
+  drawSnakeBody,
+  drawSnakeHead,
+  roundRectPath,
+} from "./sprites";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
   document.getElementById(id) as T;
@@ -699,17 +706,9 @@ export class UI {
       if (demo?.eaten && pineapple.right) continue;
       const px = pineapple.x * cell;
       const py = pineapple.y * cell;
-      const isTarget = this.tutorialIndex >= 1 && pineapple.right;
-      ctx.fillStyle = isTarget ? "#FFD862" : "#F5C542";
-      ctx.beginPath();
-      ctx.roundRect?.(px + cell * 0.12, py + cell * 0.2, cell * 0.76, cell * 0.66, cell * 0.2);
-      ctx.fill();
-      ctx.fillStyle = "#2A2000";
-      ctx.font = `700 ${Math.round(cell * 0.4)}px system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(pineapple.value, px + cell * 0.5, py + cell * 0.54);
-      if (isTarget) {
+      // Same pineapple as on the board, so every picture matches the game.
+      drawPineapple(ctx, px, py, cell, pineapple.value);
+      if (this.tutorialIndex >= 1 && pineapple.right) {
         ctx.strokeStyle = "#8BD450";
         ctx.lineWidth = 3;
         ctx.beginPath();

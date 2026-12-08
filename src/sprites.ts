@@ -1,6 +1,11 @@
 /**
- * Sprite drawing shared by the board and the how-to-play pictures, so the snake
- * looks exactly the same in both places.
+ * Every sprite of the game in one place: the snake (body, head with eyes and
+ * tongue), the pineapple, ginger and scissors.
+ *
+ * The board, the tutorial pictures, the Tilpas carousels and the inline sprites
+ * in the how-to-play text all call these functions, so anything that uses a
+ * sprite here automatically looks the same everywhere it appears. Add a new
+ * drawing to this file and reuse it instead of drawing it a second time.
  */
 
 export interface Dir {
