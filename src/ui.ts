@@ -10,7 +10,7 @@ import {
 } from "./config";
 import { AudioEngine } from "./audio";
 import { VERSION_LABEL } from "./version";
-import { EndResult, HudState, SnakeGame } from "./game";
+import { HudState, SnakeGame } from "./game";
 import {
   SKINS,
   THEMES,
@@ -36,9 +36,9 @@ const SCREENS = ["start", "tutorial", "customize", "settings", "debug", "game"] 
 type ScreenName = (typeof SCREENS)[number];
 
 const TUTORIAL_PAGES: string[] = [
-  "Styr slangen med piletasterne, WASD eller ved at svirpe på banen.",
-  "Regnestykket står øverst. Find det ananas, hvor tallet er svaret.",
-  "Spis det rigtige ananas. Fem rigtige svar giver et længere ananas — en længere slange.",
+  "Styr slangen med piletasterne, WASD eller ved at swipe på banen.",
+  "Regnestykket står øverst. Find den ananas, hvor tallet er svaret.",
+  "Fem rigtige svar gør slangen en længere.",
   "Pas på væggene og din egen hale. Ingefær gør dig langsommere, saks gør dig kortere.",
 ];
 
@@ -61,6 +61,7 @@ export class UI {
   private logoPresses = 0;
   private logoLastPress = 0;
   private swipeStart: { x: number; y: number } | null = null;
+  private lastQuestion = "";
 
   mount(): void {
     this.audio.setVolumes({
@@ -110,6 +111,29 @@ export class UI {
     }
   }
 
+  /**
+   * The question card keeps a fixed height, so a long sum can never push the
+   * board around; the text shrinks to fit inside the card instead.
+   */
+  private setQuestion(text: string): void {
+    this.lastQuestion = text;
+    const card = el("question");
+    card.textContent = text;
+    const host = card.parentElement;
+    if (!host) return;
+    let size = 40;
+    host.style.setProperty("--question-size", `${size}px`);
+    let guard = 0;
+    while (
+      guard++ < 40 &&
+      size > 15 &&
+      (card.scrollHeight > host.clientHeight || card.scrollWidth > card.clientWidth + 1)
+    ) {
+      size -= 1;
+      host.style.setProperty("--question-size", `${size}px`);
+    }
+  }
+
   private renderLevelPicker(): void {
     const host = el("level-picker");
     host.innerHTML = "";
@@ -131,6 +155,17 @@ export class UI {
 
   // ---------- round flow ----------
 
+  /** Tilpas opens before every round so skin and board can be picked each time. */
+  private openSetup(): void {
+    el("overlay-pause").hidden = true;
+    el("overlay-end").hidden = true;
+    this.audio.stopMusic();
+    this.game?.destroy();
+    this.game = null;
+    this.renderCustomize();
+    this.show("customize");
+  }
+
   private startRound(): void {
     el("overlay-pause").hidden = true;
     el("overlay-end").hidden = true;
@@ -146,17 +181,14 @@ export class UI {
       reduceMotion: state.settings.reduceMotion,
       hooks: {
         onHud: hud,
-        onProblem: (text) => {
-          el("question").textContent = text;
-        },
+        onProblem: (text) => this.setQuestion(text),
         onSfx: (name) => this.audio.play(name),
-        onEnd: (result, finalHud) => this.onRoundEnd(result, finalHud),
+        onEnd: (finalHud) => this.onRoundEnd(finalHud),
       },
     });
     this.game.startRound();
 
     el("hud-level").textContent = String(cfg.level);
-    el("hud-goal").textContent = `0/${cfg.roundGoal}`;
     el("streak-count").textContent = `0/${cfg.answersPerGrowth}`;
     el("streak-fill").style.width = "0%";
     el("hud-ginger").hidden = true;
@@ -167,7 +199,6 @@ export class UI {
     el("hud-points").textContent = String(h.points);
     el("hud-length").textContent = String(h.length);
     el("hud-level").textContent = String(h.level);
-    el("hud-goal").textContent = `${h.correct}/${h.goal}`;
     el("streak-count").textContent = `${h.streak}/${h.streakGoal}`;
     const pct = h.streakGoal > 0 ? (h.streak / h.streakGoal) * 100 : 0;
     const fill = el("streak-fill");
@@ -183,16 +214,16 @@ export class UI {
     }
   }
 
-  private onRoundEnd(result: EndResult, hud: HudState): void {
+  private onRoundEnd(hud: HudState): void {
     this.audio.stopMusic();
-    this.audio.play(result === "cleared" ? "cleared" : "over");
+    this.audio.play("over");
 
     state.totalPoints += hud.points;
     refreshUnlocks();
     const best = recordHighScore(this.game?.config ?? state.config, hud.points);
     save();
 
-    el("end-title").textContent = result === "cleared" ? "Banen klaret!" : "Spillet er slut";
+    el("end-title").textContent = "Spillet er slut";
     const cfg = this.game?.config ?? state.config;
     el("end-summary").textContent = `Niveau ${cfg.level} · ${cfg.boardSize} × ${cfg.boardSize} · ${speedLabel(
       cfg.movesPerSecond,
@@ -417,25 +448,6 @@ export class UI {
       group.append(row);
     }
 
-    const themeHeading = document.createElement("div");
-    themeHeading.className = "section-label";
-    themeHeading.textContent = "Banetema";
-    const themeRow = this.chipRow(
-      THEMES.map((theme) => ({
-        label: isUnlocked(theme.id) ? theme.name : `${theme.name} (${theme.need} point)`,
-        pressed: state.settings.theme === theme.id,
-        disabled: !isUnlocked(theme.id),
-        color: theme.boardBg,
-        onPick: () => {
-          state.settings.theme = theme.id;
-          save();
-          if (this.screen === "game") this.renderGeneralSettings(el("pause-settings"));
-          else this.renderSettingsScreen();
-        },
-      })),
-    );
-    group.append(themeHeading, themeRow);
-
     host.append(group);
   }
 
@@ -610,7 +622,7 @@ export class UI {
       }
     }
 
-    const snakeY = this.tutorialIndex === 2 ? 3 : 6;
+    const snakeY = 3;
     const offset = this.tutorialIndex === 0 ? (t * 1.6) % cells : 3;
     ctx.fillStyle = palette.snake;
     for (let i = 0; i < 4; i++) {
@@ -734,16 +746,15 @@ export class UI {
 
     el("btn-play").addEventListener("click", () => {
       this.audio.play("click");
-      this.startRound();
+      this.openSetup();
     });
     el("btn-tutorial").addEventListener("click", () => {
       this.audio.play("click");
       this.openTutorial();
     });
-    el("btn-customize").addEventListener("click", () => {
+    el("customize-play").addEventListener("click", () => {
       this.audio.play("click");
-      this.renderCustomize();
-      this.show("customize");
+      this.startRound();
     });
     el("btn-settings").addEventListener("click", () => {
       this.audio.play("click");
@@ -767,7 +778,7 @@ export class UI {
     el("tutorial-next").addEventListener("click", () => {
       this.audio.play("click");
       if (this.tutorialIndex >= TUTORIAL_PAGES.length - 1) {
-        this.startRound();
+        this.openSetup();
         return;
       }
       this.tutorialIndex += 1;
@@ -785,7 +796,7 @@ export class UI {
     });
     el("pause-restart").addEventListener("click", () => {
       this.audio.play("click");
-      this.startRound();
+      this.openSetup();
     });
     el("pause-menu").addEventListener("click", () => {
       this.audio.play("click");
@@ -793,7 +804,7 @@ export class UI {
     });
     el("end-again").addEventListener("click", () => {
       this.audio.play("click");
-      this.startRound();
+      this.openSetup();
     });
     el("end-menu").addEventListener("click", () => {
       this.audio.play("click");
@@ -840,6 +851,9 @@ export class UI {
     });
 
     document.addEventListener("keydown", (event) => this.onKeyDown(event));
+    window.addEventListener("resize", () => {
+      if (this.screen === "game" && this.lastQuestion) this.setQuestion(this.lastQuestion);
+    });
   }
 
   private onLogoPress(): void {
@@ -896,12 +910,12 @@ export class UI {
 
     if (event.key === "Enter" && endOpen) {
       event.preventDefault();
-      this.startRound();
+      this.openSetup();
       return;
     }
     if (event.key === "Enter" && this.screen === "start") {
       event.preventDefault();
-      this.startRound();
+      this.openSetup();
     }
   }
 }

@@ -10,18 +10,15 @@ export interface HudState {
   level: number;
   streak: number;
   streakGoal: number;
-  goal: number;
   gingerMs: number;
   movesPerSecond: number;
 }
-
-export type EndResult = "over" | "cleared";
 
 export interface GameHooks {
   onHud(hud: HudState): void;
   onProblem(text: string): void;
   onSfx(name: SfxName): void;
-  onEnd(result: EndResult, hud: HudState): void;
+  onEnd(hud: HudState): void;
 }
 
 export interface GameOptions {
@@ -41,9 +38,11 @@ interface Pineapple extends Cell {
   value: number;
 }
 
-type Status = "idle" | "running" | "paused" | "over" | "cleared";
+type Status = "idle" | "running" | "paused" | "over";
 
 const MIN_LENGTH = 3;
+/** Cells straight ahead of the head where nothing is allowed to spawn. */
+const SPAWN_SAFE_STEPS = 3;
 
 export class SnakeGame {
   private readonly canvas: HTMLCanvasElement;
@@ -187,8 +186,25 @@ export class SnakeGame {
   };
 
   private stepInterval(time: number): number {
-    const base = 1000 / this.cfg.movesPerSecond;
-    return time < this.gingerUntil ? base / this.cfg.gingerSpeedFactor : base;
+    return 1000 / this.cfg.movesPerSecond / this.gingerFactor(time);
+  }
+
+  /**
+   * Ginger used to snap to half speed and snap back. It now eases in and out
+   * over a short ramp, so the change of pace is smooth instead of jarring.
+   */
+  private gingerFactor(time: number): number {
+    const factor = this.cfg.gingerSpeedFactor;
+    const duration = this.cfg.gingerDurationMs;
+    const startedAt = this.gingerUntil - duration;
+    if (time >= this.gingerUntil || time < startedAt) return 1;
+    const ramp = Math.min(1400, duration * 0.4);
+    if (ramp <= 0) return factor;
+    const rampIn = Math.min(1, (time - startedAt) / ramp);
+    const rampOut = Math.min(1, (this.gingerUntil - time) / ramp);
+    const k = Math.min(rampIn, rampOut);
+    const smooth = k * k * (3 - 2 * k);
+    return 1 + (factor - 1) * smooth;
   }
 
   private step(): void {
@@ -200,14 +216,14 @@ export class SnakeGame {
     };
 
     if (head.x < 0 || head.x >= this.cells || head.y < 0 || head.y >= this.cells) {
-      this.finish("over");
+      this.finish();
       return;
     }
 
     const growing = this.pendingGrowth > 0;
     const body = growing ? this.snake : this.snake.slice(0, this.snake.length - 1);
     if (body.some((c) => c.x === head.x && c.y === head.y)) {
-      this.finish("over");
+      this.finish();
       return;
     }
 
@@ -259,11 +275,6 @@ export class SnakeGame {
         this.pendingGrowth += this.cfg.segmentsPerGrowth;
         this.hooks.onSfx("grow");
       }
-      if (this.correct >= this.cfg.roundGoal) {
-        this.pushHud(now, true);
-        this.finish("cleared");
-        return;
-      }
     } else {
       this.pendingGrowth += this.cfg.wrongAnswerSegments;
       if (!this.reduceMotion) this.shakeUntil = now + 260;
@@ -296,19 +307,50 @@ export class SnakeGame {
     return set;
   }
 
-  private freeCells(): Cell[] {
-    const taken = this.occupied();
-    const free: Cell[] = [];
-    for (let y = 0; y < this.cells; y++) {
-      for (let x = 0; x < this.cells; x++) {
-        if (!taken.has(`${x},${y}`)) free.push({ x, y });
+  /**
+   * The cells straight ahead of the head. Nothing spawns there, so a pineapple
+   * can never appear under the snake and be eaten before the player sees it.
+   */
+  private dangerCells(): Set<string> {
+    const danger = new Set<string>();
+    const head = this.snake[0];
+    if (!head) return danger;
+    const directions: Cell[] = [this.dir];
+    const queued = this.queue[0];
+    if (queued) directions.push(queued);
+    for (const dir of directions) {
+      let x = head.x;
+      let y = head.y;
+      for (let step = 1; step <= SPAWN_SAFE_STEPS; step++) {
+        x += dir.x;
+        y += dir.y;
+        if (x < 0 || x >= this.cells || y < 0 || y >= this.cells) break;
+        danger.add(`${x},${y}`);
       }
     }
-    for (let i = free.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [free[i], free[j]] = [free[j], free[i]];
+    return danger;
+  }
+
+  private freeCells(): Cell[] {
+    const taken = this.occupied();
+    const danger = this.dangerCells();
+    const free: Cell[] = [];
+    const safe: Cell[] = [];
+    for (let y = 0; y < this.cells; y++) {
+      for (let x = 0; x < this.cells; x++) {
+        const key = `${x},${y}`;
+        if (taken.has(key)) continue;
+        free.push({ x, y });
+        if (!danger.has(key)) safe.push({ x, y });
+      }
     }
-    return free;
+    // If the board is nearly full, use any free cell rather than spawning nothing.
+    const pool = safe.length > 0 ? safe : free;
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool;
   }
 
   private updateSpawns(time: number): void {
@@ -336,7 +378,6 @@ export class SnakeGame {
       level: this.cfg.level,
       streak: this.streak,
       streakGoal: this.cfg.answersPerGrowth,
-      goal: this.cfg.roundGoal,
       gingerMs: Math.max(0, this.gingerUntil - now),
       movesPerSecond: this.cfg.movesPerSecond,
     };
@@ -348,14 +389,14 @@ export class SnakeGame {
     this.hooks.onHud(this.hudState(now));
   }
 
-  private finish(result: EndResult): void {
-    if (this.status === "over" || this.status === "cleared") return;
-    this.status = result;
+  private finish(): void {
+    if (this.status === "over") return;
+    this.status = "over";
     cancelAnimationFrame(this.raf);
     const hud = this.hudState(performance.now());
     this.hooks.onHud(hud);
     this.render();
-    this.hooks.onEnd(result, hud);
+    this.hooks.onEnd(hud);
   }
 
   private resize(): void {
@@ -411,7 +452,10 @@ export class SnakeGame {
       ctx.fillStyle = isHead ? this.palette.snakeHead : this.palette.snake;
       this.roundRect(part.x * cell + cell * 0.08, part.y * cell + cell * 0.08, cell * 0.84, cell * 0.84, cell * 0.26);
       ctx.fill();
-      if (isHead) this.drawEyes(part.x * cell, part.y * cell, cell);
+      if (isHead) {
+        this.drawEyes(part.x * cell, part.y * cell, cell);
+        this.drawTongue(part.x * cell, part.y * cell, cell);
+      }
     }
 
     ctx.restore();
@@ -433,6 +477,35 @@ export class SnakeGame {
       ctx.arc(fx + ox * sign, fy + oy * sign, r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  /** Purely cosmetic: a forked tongue that flicks out in the direction of travel. */
+  private drawTongue(x: number, y: number, cell: number): void {
+    const ctx = this.ctx;
+    const d = this.dir;
+    const flick = this.reduceMotion ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / 320));
+    const mouthX = x + cell / 2 + d.x * cell * 0.18;
+    const mouthY = y + cell / 2 + d.y * cell * 0.18;
+    const tipX = mouthX + d.x * cell * 0.34 * flick;
+    const tipY = mouthY + d.y * cell * 0.34 * flick;
+    const px = -d.y;
+    const py = d.x;
+    const fork = cell * 0.11;
+    const reach = cell * 0.07 * flick;
+
+    ctx.strokeStyle = "#F2705C";
+    ctx.lineWidth = Math.max(1.4, cell * 0.07);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(mouthX, mouthY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + px * fork + d.x * reach, tipY + py * fork + d.y * reach);
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - px * fork + d.x * reach, tipY - py * fork + d.y * reach);
+    ctx.stroke();
   }
 
   private drawPineapple(x: number, y: number, cell: number, label: string): void {

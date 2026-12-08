@@ -3,6 +3,6 @@
  * `scripts/release.sh` updates this line when you cut a new version, so keep
  * the `VERSION` assignment on one line in the exact format below.
  */
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 export const VERSION_LABEL = `v${VERSION}`;

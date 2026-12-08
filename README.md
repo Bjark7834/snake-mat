@@ -39,13 +39,16 @@ The build in `dist/` is a plain static folder — it can be hosted anywhere. `fi
 - Correct answer: +1 point and one step on the streak bar. Every 5 correct answers the snake grows 1 segment, and only then does the bar reset — a wrong answer never empties it.
 - Wrong pineapple: the snake grows 2 segments.
 - Ginger shot: half speed for 6 s, then a 10 s cooldown. Scissors: the snake loses 3 segments (never below 3).
-- Round ends on collision, or when the round goal (15 correct answers) is reached.
-- Settings: board size, speed and pineapple count apply from the next round; volume, reduced motion, larger text and board theme can be changed at any time, including from the pause menu.
+- There is no goal: a round ends only when you crash, so you play until you die.
+- Pineapples, ginger and scissors never spawn in the three cells straight ahead of the head, so nothing can be swallowed before you have time to react.
+- Ginger eases you down to the slower pace and back up again instead of snapping between speeds.
+- Settings: board size, speed and pineapple count apply from the next round; volume, reduced motion and larger text can be changed at any time, including from the pause menu.
+- Tilpas opens before every round and holds the snake skin and the board theme. Board themes no longer appear in Settings.
 - Cosmetics (snake skins, board themes) unlock with total points and are saved in `localStorage`.
 
 ## Versions
 
-The build version is shown in the header (currently `v0.1.0`) and lives in one place: `src/version.ts`, mirrored in `package.json`. Every release is saved as a git tag, so any earlier version can be restored later.
+The build version is shown in the header and lives in one place: `src/version.ts`, mirrored in `package.json`. Every release is saved as a git tag, so any earlier version can be restored later.
 
 ```bash
 bun run release 0.2 "What changed"   # bump, build, commit and tag v0.2.0
@@ -62,4 +65,4 @@ On a new machine: `git clone https://github.com/Bjark7834/snake-mat.git && cd sn
 
 ## Debug menu
 
-Ships in the build. On the start screen, press the **"a" in "Snake" in the logo five times** (the counter resets after 3 seconds without presses), then press **Indstillinger**. A **Debug** entry appears and changes every gameplay value: board size, moves per second, pineapple count, round goal, answers per growth, segments per growth, start length, wrong-answer segments, ginger interval/duration/speed factor/cooldown, scissors interval and segments removed, and level. **Nulstil** restores the defaults. Changes apply to the next round.
+Ships in the build. On the start screen, press the **"a" in "Snake" in the logo five times** (the counter resets after 3 seconds without presses), then press **Indstillinger**. A **Debug** entry appears and changes every gameplay value: board size, moves per second, pineapple count, answers per growth, segments per growth, start length, wrong-answer segments, ginger interval/duration/speed factor/cooldown, scissors interval and segments removed, and level. **Nulstil** restores the defaults. Changes apply to the next round.

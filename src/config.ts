@@ -8,7 +8,6 @@ export interface GameplayConfig {
   movesPerSecond: number;
   pineapples: PineappleCount;
   level: number;
-  roundGoal: number;
   answersPerGrowth: number;
   segmentsPerGrowth: number;
   startLength: number;
@@ -36,7 +35,6 @@ export const DEFAULT_CONFIG: GameplayConfig = {
   movesPerSecond: SPEEDS.medium,
   pineapples: 3,
   level: 0,
-  roundGoal: 15,
   answersPerGrowth: 5,
   segmentsPerGrowth: 1,
   startLength: 3,
@@ -70,7 +68,6 @@ export function sanitizeConfig(raw: Partial<GameplayConfig> | null | undefined):
     movesPerSecond: clamp(Number(raw.movesPerSecond), 1, 20, d.movesPerSecond),
     pineapples: pines === 5 ? 5 : 3,
     level: intClamp(raw.level, 0, 9, d.level),
-    roundGoal: intClamp(raw.roundGoal, 1, 99, d.roundGoal),
     answersPerGrowth: intClamp(raw.answersPerGrowth, 1, 10, d.answersPerGrowth),
     segmentsPerGrowth: intClamp(raw.segmentsPerGrowth, 0, 5, d.segmentsPerGrowth),
     startLength: intClamp(raw.startLength, 2, 10, d.startLength),
@@ -102,7 +99,6 @@ export interface DebugNumberField {
 /** Numeric fields shown in the debug menu. */
 export const DEBUG_NUMBER_FIELDS: DebugNumberField[] = [
   { key: "movesPerSecond", label: "Hastighed (træk/sek.)", min: 1, max: 20, step: 0.5 },
-  { key: "roundGoal", label: "Mål (rigtige svar)", min: 1, max: 99, step: 1 },
   { key: "answersPerGrowth", label: "Rigtige svar pr. vækst", min: 1, max: 10, step: 1 },
   { key: "segmentsPerGrowth", label: "Led pr. vækst", min: 0, max: 5, step: 1 },
   { key: "startLength", label: "Startlængde", min: 2, max: 10, step: 1 },

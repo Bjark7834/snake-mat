@@ -13,7 +13,7 @@
         <div class="logo" id="logo">
           Sn<span id="logo-a" class="logo-hit">a</span>ke-mat
         </div>
-        <p class="tagline">Spis det rigtige ananas</p>
+        <p class="tagline">Spis den rigtige ananas</p>
         <p class="version" id="app-version"></p>
       </header>
 
@@ -33,7 +33,6 @@
           <div class="btn-col">
             <button id="btn-play" class="btn btn-primary big">Spil</button>
             <button id="btn-tutorial" class="btn">Sådan spiller du</button>
-            <button id="btn-customize" class="btn">Tilpas</button>
             <button id="btn-settings" class="btn">Indstillinger</button>
           </div>
         </section>
@@ -46,18 +45,22 @@
           <div class="btn-row">
             <button id="tutorial-prev" class="btn">Tilbage</button>
             <button id="tutorial-next" class="btn btn-primary">Næste</button>
-            <button id="tutorial-skip" class="btn btn-ghost">Spring over</button>
+            <button id="tutorial-skip" class="btn btn-ghost" aria-label="Luk">×</button>
           </div>
         </section>
 
         <section class="screen" id="screen-customize" hidden>
           <h2 class="screen-title">Tilpas</h2>
+          <p class="muted">Vælg slange og bane til runden.</p>
           <div class="section-label">Slange</div>
           <div class="chip-row" id="skin-list"></div>
           <div class="section-label">Bane</div>
           <div class="chip-row" id="theme-list"></div>
           <canvas id="preview-canvas" width="480" height="260" class="preview-canvas"></canvas>
-          <button id="customize-back" class="btn">Tilbage</button>
+          <div class="btn-row">
+            <button id="customize-back" class="btn">Tilbage</button>
+            <button id="customize-play" class="btn btn-primary big">Spil</button>
+          </div>
         </section>
 
         <section class="screen" id="screen-settings" hidden>
@@ -106,9 +109,6 @@
                 <span class="hud-label">Rigtige svar</span>
                 <div class="streakbar"><div id="streak-fill"></div></div>
                 <strong id="streak-count">0/5</strong>
-              </div>
-              <div class="hud-block">
-                <span class="hud-label">Mål</span><strong id="hud-goal">0/15</strong>
               </div>
               <div class="hud-block ginger" id="hud-ginger" hidden>
                 <span class="hud-label">Ingefær</span><strong id="ginger-count">0,0 s</strong>

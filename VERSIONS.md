@@ -6,6 +6,7 @@ Versionsnummeret står ét sted i koden: `src/version.ts` (og det samme i `packa
 | Version | Dato | Ændringer |
 | ------- | ---- | --------- |
 <!-- nye versioner indsættes her -->
+| v0.2.0 | 2026-12-08 | Tilpas før hver runde, ingen mål, sikre spawns, blødere ingefær, tunge og tutorial-rettelser |
 | v0.1.0 | 2026-12-08 | Første version: Snake-mat med niveau 0–9, bane 14/17/20, tre hastigheder, 3 eller 5 ananas, ingefær, saks, skins, temaer, indstillinger, pause-menu, tutorial og debug-menu. |
 
 ## Backup af historikken

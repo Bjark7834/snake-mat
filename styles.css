@@ -163,6 +163,12 @@ input[type="range"]:focus-visible {
   gap: 8px;
 }
 
+/* Ten levels always sit in two rows of five. */
+#level-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .chip {
   font: inherit;
   font-size: 16px;
@@ -271,6 +277,13 @@ input[type="range"]:focus-visible {
   text-align: center;
   font-size: 17px;
   min-height: 3em;
+}
+
+#tutorial-skip {
+  min-width: 48px;
+  padding: 8px 14px;
+  font-size: 20px;
+  line-height: 1;
 }
 
 .dots {
@@ -391,16 +404,24 @@ input[type="range"]:focus-visible {
 .question-card {
   background: var(--panel);
   border-radius: var(--radius);
-  padding: 10px 14px;
+  padding: 8px 14px;
   text-align: center;
-  font-size: clamp(26px, 6vw, 40px);
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
   color: #fff;
-  min-height: 64px;
+  /* Fixed height: a long sum shrinks its text instead of moving the board. */
+  height: 84px;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+}
+
+#question {
+  display: block;
+  width: 100%;
+  font-size: var(--question-size, 34px);
+  line-height: 1.12;
 }
 
 .board-wrap {
