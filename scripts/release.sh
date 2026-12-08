@@ -93,8 +93,21 @@ git add -A
 git commit -m "Release $TAG: $NOTE"
 git tag -a "$TAG" -m "$TAG — $NOTE"
 
+# 6. push to the backup remote so the version survives this computer.
+#    A failed push must not lose the local release, so warn instead of aborting.
+if git remote get-url origin >/dev/null 2>&1; then
+  if git push origin main --tags; then
+    echo "✔ Sendt til origin ($(git remote get-url origin))"
+  else
+    echo "! Kunne ikke sende til origin. Versionen er gemt lokalt — kør 'git push origin main --tags' senere." >&2
+  fi
+else
+  echo "! Ingen remote 'origin' — versionen er kun gemt lokalt." >&2
+fi
+
 echo
 echo "✔ $TAG gemt."
 echo "  Se versioner:   git tag -l"
 echo "  Gå tilbage:     git switch -c restore-$VERSION $TAG"
 echo "  Byg igen:       bun install && bun run build"
+echo "  Remote:         $(git remote get-url origin 2>/dev/null || echo 'ingen')"

@@ -8,6 +8,27 @@ Versionsnummeret står ét sted i koden: `src/version.ts` (og det samme i `packa
 <!-- nye versioner indsættes her -->
 | v0.1.0 | 2026-12-08 | Første version: Snake-mat med niveau 0–9, bane 14/17/20, tre hastigheder, 3 eller 5 ananas, ingefær, saks, skins, temaer, indstillinger, pause-menu, tutorial og debug-menu. |
 
+## Backup af historikken
+
+Alle versioner ligger både her på computeren og på GitHub:
+
+```
+https://github.com/Bjark7834/snake-mat   (privat repository)
+```
+
+`git push origin main --tags` sender alt op. Det sker automatisk, når du bruger `bun run release`.
+
+### Hvis computeren går i stykker
+
+```bash
+git clone https://github.com/Bjark7834/snake-mat.git
+cd snake-mat
+git tag -l                 # alle gemte versioner
+bun install && bun run dev
+```
+
+Vil du bygge en bestemt gammel version: `git switch -c restore-0.1 v0.1.0`, derefter `bun install && bun run build`.
+
 ## Sådan laver du en ny version
 
 ```bash

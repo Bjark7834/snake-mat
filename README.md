@@ -56,6 +56,10 @@ git switch main                     # back to the newest code
 
 `VERSIONS.md` keeps the human-readable history and the restore instructions.
 
+History is backed up to a private remote, `origin` = https://github.com/Bjark7834/snake-mat, so versions survive losing this computer. `bun run release` pushes `main` and the new tag automatically; push by hand with `git push origin main --tags`.
+
+On a new machine: `git clone https://github.com/Bjark7834/snake-mat.git && cd snake-mat && bun install`.
+
 ## Debug menu
 
 Ships in the build. On the start screen, press the **"a" in "Snake" in the logo five times** (the counter resets after 3 seconds without presses), then press **Indstillinger**. A **Debug** entry appears and changes every gameplay value: board size, moves per second, pineapple count, round goal, answers per growth, segments per growth, start length, wrong-answer segments, ginger interval/duration/speed factor/cooldown, scissors interval and segments removed, and level. **Nulstil** restores the defaults. Changes apply to the next round.
