@@ -181,6 +181,10 @@ function structuredCloneish(data: SaveData): SaveData {
 
 export const state: SaveData = load();
 
+// A fresh save starts with an empty list. Fill in the free items right away,
+// so "Klassisk" and "Lagune" never show a lock on the first visit.
+refreshUnlocks();
+
 export function save(): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -190,6 +194,9 @@ export function save(): void {
 }
 
 export function isUnlocked(id: string): boolean {
+  // Items that ask for no points are always free.
+  const item = [...SKINS, ...THEMES].find((x) => x.id === id);
+  if (item && item.need <= 0) return true;
   return state.unlocked.includes(id);
 }
 

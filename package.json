@@ -1,7 +1,7 @@
 {
   "name": "snake-mat",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Snake-mat - a math Snake game for Danish school students",
   "scripts": {
