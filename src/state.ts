@@ -20,6 +20,8 @@ export interface Settings {
   skin: string;
   dpad: boolean;
   keys: MoveKeys;
+  /** Debug: P freezes the round and P again continues it. */
+  debugFreeze: boolean;
 }
 
 export interface Palette {
@@ -84,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skin: "klassisk",
   dpad: isTouchDevice(),
   keys: { ...DEFAULT_KEYS },
+  debugFreeze: false,
 };
 
 export interface SaveData {
@@ -157,6 +160,7 @@ function load(): SaveData {
         skin: SKINS.some((s) => s.id === settings.skin) ? settings.skin : DEFAULT_SETTINGS.skin,
         dpad: !!settings.dpad,
         keys: sanitizeKeys(settings.keys),
+        debugFreeze: !!settings.debugFreeze,
       },
       config: sanitizeConfig(parsed.config),
     };

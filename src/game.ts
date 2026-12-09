@@ -83,6 +83,8 @@ export class SnakeGame {
   private moveFrom = 0;
   private cutAnim: { start: number; cells: Cell[] } | null = null;
   private shakeUntil = 0;
+  /** When the debug freeze started; 0 while the round is not frozen. */
+  private frozenAt = 0;
   private hudAt = 0;
   private readonly observer?: ResizeObserver;
 
@@ -154,6 +156,39 @@ export class SnakeGame {
 
   resume(): void {
     if (this.status !== "paused") return;
+    this.status = "running";
+    this.lastFrame = performance.now();
+    this.accumulator = 0;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /**
+   * Debug freeze: stops the clock exactly where it is, without the pause
+   * overlay. Everything that waits on a timer keeps waiting.
+   */
+  freeze(): void {
+    if (this.status !== "running") return;
+    this.frozenAt = performance.now();
+    this.status = "paused";
+    cancelAnimationFrame(this.raf);
+    this.render();
+  }
+
+  get frozen(): boolean {
+    return this.frozenAt !== 0;
+  }
+
+  /** Continues after a freeze and shifts every timer by the frozen time. */
+  unfreeze(): void {
+    if (this.status !== "paused" || this.frozenAt === 0) return;
+    const shift = performance.now() - this.frozenAt;
+    this.frozenAt = 0;
+    this.moveFrom += shift;
+    this.gingerReadyAt += shift;
+    this.scissorsReadyAt += shift;
+    if (this.gingerUntil > 0) this.gingerUntil += shift;
+    if (this.shakeUntil > 0) this.shakeUntil += shift;
+    if (this.cutAnim) this.cutAnim.start += shift;
     this.status = "running";
     this.lastFrame = performance.now();
     this.accumulator = 0;

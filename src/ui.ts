@@ -86,6 +86,8 @@ export class UI {
   private lastQuestion = "";
   /** Where each Tilpas carousel is standing; -1 means "follow the saved pick". */
   private carouselIndex = { skin: -1, theme: -1 };
+  /** Debug freeze is on (P was pressed and the round stands still). */
+  private frozen = false;
 
   mount(): void {
     this.audio.setVolumes({
@@ -109,6 +111,7 @@ export class UI {
       el(`screen-${id}`).hidden = id !== name;
     }
     this.screen = name;
+    document.body.classList.toggle("in-game", name === "game");
     if (name !== "tutorial") this.stopTutorialLoop();
     if (name === "start") this.renderStart();
     if (name === "game") {
@@ -191,6 +194,7 @@ export class UI {
   private openSetup(): void {
     el("overlay-pause").hidden = true;
     el("overlay-end").hidden = true;
+    this.clearFreeze();
     this.audio.stopMusic();
     this.game?.destroy();
     this.game = null;
@@ -202,6 +206,7 @@ export class UI {
   private startRound(): void {
     el("overlay-pause").hidden = true;
     el("overlay-end").hidden = true;
+    this.clearFreeze();
     this.show("game");
 
     this.game?.destroy();
@@ -224,7 +229,6 @@ export class UI {
     el("hud-level").textContent = String(cfg.level);
     el("streak-count").textContent = `0/${cfg.answersPerGrowth}`;
     el("streak-fill").style.width = "0%";
-    el("hud-ginger").hidden = true;
     el("ginger-fill").style.width = "0%";
     this.audio.startMusic();
   }
@@ -239,18 +243,13 @@ export class UI {
     fill.style.width = `${Math.min(100, pct)}%`;
     fill.parentElement?.classList.toggle("full", h.streak >= h.streakGoal);
 
-    const ginger = el("hud-ginger");
-    if (h.gingerMs > 0) {
-      ginger.hidden = false;
-      const left = h.gingerDurationMs > 0 ? h.gingerMs / h.gingerDurationMs : 0;
-      el("ginger-fill").style.width = `${Math.max(0, Math.min(100, left * 100))}%`;
-    } else {
-      ginger.hidden = true;
-      el("ginger-fill").style.width = "0%";
-    }
+    // The ginger bar is always there; it is empty until a ginger is eaten.
+    const left = h.gingerMs > 0 && h.gingerDurationMs > 0 ? h.gingerMs / h.gingerDurationMs : 0;
+    el("ginger-fill").style.width = `${Math.max(0, Math.min(100, left * 100))}%`;
   }
 
   private onRoundEnd(hud: HudState): void {
+    this.clearFreeze();
     this.audio.stopMusic();
     this.audio.play("over");
 
@@ -277,6 +276,7 @@ export class UI {
 
   private pauseRound(): void {
     if (!this.game) return;
+    this.clearFreeze();
     this.game.pause();
     this.audio.stopMusic();
     this.renderGeneralSettings(el("pause-settings"));
@@ -293,10 +293,36 @@ export class UI {
   private toMenu(): void {
     el("overlay-pause").hidden = true;
     el("overlay-end").hidden = true;
+    this.clearFreeze();
     this.audio.stopMusic();
     this.game?.destroy();
     this.game = null;
     this.show("start");
+  }
+
+  // ---------- debug freeze ----------
+
+  /** Shows or hides the freeze label and starts or stops the round clock. */
+  private setFrozen(next: boolean): void {
+    this.frozen = next;
+    if (!this.game) return;
+    if (next) this.game.freeze();
+    else this.game.unfreeze();
+  }
+
+  /** Ends a freeze without any label or sound, e.g. when the round is left. */
+  private clearFreeze(): void {
+    if (!this.frozen) return;
+    this.frozen = false;
+    this.game?.unfreeze();
+  }
+
+  private toggleFreeze(): void {
+    if (!this.game) return;
+    const next = !this.frozen;
+    this.setFrozen(next);
+    if (next) this.audio.stopMusic();
+    else this.audio.startMusic();
   }
 
   // ---------- settings ----------
@@ -562,6 +588,27 @@ export class UI {
       row.append(name, input);
       host.append(row);
     }
+
+    // Debug-only switch: P freezes the round and P again continues it.
+    const freezeRow = document.createElement("label");
+    freezeRow.className = "toggle-row";
+    const freezeText = document.createElement("span");
+    freezeText.textContent = "P fryser spillet";
+    const freezeInput = document.createElement("input");
+    freezeInput.type = "checkbox";
+    freezeInput.checked = state.settings.debugFreeze;
+    freezeInput.addEventListener("change", () => {
+      state.settings.debugFreeze = freezeInput.checked;
+      if (!freezeInput.checked) this.clearFreeze();
+      save();
+    });
+    freezeRow.append(freezeText, freezeInput);
+    host.append(freezeRow);
+
+    const hint = document.createElement("p");
+    hint.className = "muted";
+    hint.textContent = "Med P standser du spillet midt i en runde. P igen fortsætter det.";
+    host.append(hint);
   }
 
   private debugSelect(
@@ -1292,6 +1339,11 @@ export class UI {
     const endOpen = !el("overlay-end").hidden;
 
     if (this.screen === "game") {
+      if (state.settings.debugFreeze && (event.key === "p" || event.key === "P") && !pauseOpen && !endOpen) {
+        event.preventDefault();
+        this.toggleFreeze();
+        return;
+      }
       if (event.key === "Escape" || event.key === " ") {
         event.preventDefault();
         if (pauseOpen) this.resumeRound();

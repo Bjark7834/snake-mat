@@ -44,6 +44,11 @@ body.larger-text {
   padding: 12px 14px 24px;
 }
 
+/* A round has no header: the sum is the top of the screen. */
+body.in-game #topbar {
+  display: none;
+}
+
 #topbar {
   display: flex;
   flex-direction: column;
@@ -518,41 +523,29 @@ input[type="range"]:focus-visible {
 
 /* ---------- game ---------- */
 
-.game-grid {
+/* One centred column: sum, board, the two bars, the numbers, arrows, pause. */
+.game-shell {
+  --board-size: min(100%, 62vh);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 10px;
 }
 
-.game-main {
-  display: flex;
-  flex-direction: column;
+/* The two bars sit side by side and are each half as wide as the board. */
+.bar-row {
+  width: var(--board-size);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.bar-cell {
   min-width: 0;
 }
 
-/* The board with the ginger bar beside it, on its left. */
-.play-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ginger-rail {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  background: var(--panel);
-  border-radius: 12px;
-  padding: 8px 12px;
-}
-
-.ginger-rail[hidden] {
-  display: none;
-}
-
 .question-card {
+  width: var(--board-size);
   background: var(--panel);
   border-radius: var(--radius);
   padding: 8px 14px;
@@ -577,13 +570,13 @@ input[type="range"]:focus-visible {
 
 .board-wrap {
   position: relative;
-  width: 100%;
+  width: var(--board-size);
   display: flex;
   justify-content: center;
 }
 
 #board {
-  width: min(100%, 62vh);
+  width: var(--board-size);
   height: auto;
   aspect-ratio: 1 / 1;
   border-radius: var(--radius);
@@ -593,6 +586,7 @@ input[type="range"]:focus-visible {
 }
 
 .hud {
+  width: var(--board-size);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
@@ -618,10 +612,6 @@ input[type="range"]:focus-visible {
 
 .hud-block strong {
   font-size: 20px;
-}
-
-.hud-streak {
-  grid-column: span 2;
 }
 
 /* Answer and ginger bars: the same shape as the bar on the tutorial page. */
@@ -652,15 +642,6 @@ input[type="range"]:focus-visible {
   background: linear-gradient(90deg, #ffcf8a, #e9963f);
   border-radius: 999px;
   transition: width 0.1s linear;
-}
-
-/* Arrows and pause sit together at the bottom, arrows on top of the button. */
-.game-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
 }
 
 #btn-pause {
@@ -755,38 +736,9 @@ input[type="range"]:focus-visible {
 /* ---------- larger screens ---------- */
 
 @media (min-width: 820px) {
-  .game-grid {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
-  .game-main {
-    flex: 1 1 auto;
-  }
-
-  .hud {
-    grid-template-columns: 1fr;
-    width: 190px;
-    flex: 0 0 190px;
-  }
-
-  .hud-streak {
-    grid-column: auto;
-  }
-
-  .play-row {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .ginger-rail {
-    flex: 0 0 118px;
-  }
-
-  /* Leave room for the arrows and pause button that now sit under the board. */
-  #board {
-    width: min(100%, calc(100vh - 420px));
+  /* Leave room for the bars, the numbers, the arrows and the pause button. */
+  .game-shell {
+    --board-size: min(100%, calc(100vh - 480px));
   }
 
   #screen-start,

@@ -6,6 +6,7 @@ Versionsnummeret står ét sted i koden: `src/version.ts` (og det samme i `packa
 | Version | Dato | Ændringer |
 | ------- | ---- | --------- |
 <!-- nye versioner indsættes her -->
+| v0.3.5 | 2026-12-09 | Debug: P fryser spillet; spilskærm uden header med sum, bane, to bjælker, tal, piletaster og pause i én kolonne |
 | v0.3.4 | 2026-12-08 | Svar-bar som i tutorial, ingefær-bar til venstre for banen, piletaster nederst lige over pause-knappen |
 | v0.3.3 | 2026-12-08 | Tutorial-ananaser bruger spil-sprite, alle sprites samlet i src/sprites.ts |
 | v0.3.2 | 2026-12-08 | Centreret X-tegnet som kryds, tredje tutorial-side med kørende slange der spiser 7-ananassen og fylder svar-baren, ny tekst, ingefær- og sakse-sprite i teksten |
