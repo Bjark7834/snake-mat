@@ -558,6 +558,7 @@ body.in-game #screen-game {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   flex: 0 0 auto;
+  margin-bottom: auto;
 }
 
 .bar-cell {
@@ -569,6 +570,9 @@ body.in-game #screen-game {
   width: min(100%, max(var(--board-size), 240px));
   /* Never squeezed: the board gives up space instead. */
   flex: 0 0 auto;
+  /* Tall screens: the spare height is split above and below the sum, board and
+     bars, so those three stay one block and the controls stay at the bottom. */
+  margin-top: auto;
   background: var(--panel);
   border-radius: var(--radius);
   padding: 8px 14px;
@@ -666,7 +670,6 @@ body.in-game #screen-game {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-top: auto;
   flex: 0 0 auto;
 }
 
@@ -847,6 +850,7 @@ body.in-game #screen-game {
     grid-area: sum;
     width: var(--rail);
     height: 52px;
+    margin: 0;
   }
 
   .board-wrap {
@@ -859,6 +863,7 @@ body.in-game #screen-game {
     grid-area: bars;
     width: var(--rail);
     gap: 8px;
+    margin: 0;
   }
 
   .controls-row {

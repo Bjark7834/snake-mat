@@ -330,7 +330,7 @@ export class UI {
     el("end-stats").innerHTML = `
       <div><strong>${hud.points}</strong>point</div>
       <div><strong>${hud.correct}</strong>rigtige svar</div>
-      <div><strong>${hud.length}</strong>længde</div>
+      <div><strong>${hud.maxLength}</strong>max længde</div>
       <div><strong>${best}</strong>rekord</div>
     `;
     el("overlay-end").hidden = false;

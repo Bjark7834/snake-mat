@@ -15,6 +15,8 @@ export interface HudState {
   points: number;
   correct: number;
   length: number;
+  /** Longest the snake got during the round; the end screen shows this. */
+  maxLength: number;
   level: number;
   streak: number;
   streakGoal: number;
@@ -73,6 +75,7 @@ export class SnakeGame {
   private correct = 0;
   private streak = 0;
   private pendingGrowth = 0;
+  private maxLength = 0;
   private status: Status = "idle";
   private accumulator = 0;
   private lastFrame = 0;
@@ -136,6 +139,7 @@ export class SnakeGame {
     this.correct = 0;
     this.streak = 0;
     this.pendingGrowth = 0;
+    this.maxLength = this.snake.length;
     this.shakeUntil = 0;
     this.accumulator = 0;
     this.gingerUntil = 0;
@@ -294,6 +298,7 @@ export class SnakeGame {
     this.snake.unshift(head);
     if (growing) this.pendingGrowth -= 1;
     else this.snake.pop();
+    if (this.snake.length > this.maxLength) this.maxLength = this.snake.length;
 
     this.collectAt(head);
   }
@@ -472,6 +477,7 @@ export class SnakeGame {
       points: this.points,
       correct: this.correct,
       length: this.snake.length,
+      maxLength: this.maxLength,
       level: this.cfg.level,
       streak: this.streak,
       streakGoal: this.cfg.answersPerGrowth,
