@@ -6,6 +6,7 @@ Versionsnummeret står ét sted i koden: `src/version.ts` (og det samme i `packa
 | Version | Dato | Ændringer |
 | ------- | ---- | --------- |
 <!-- nye versioner indsættes her -->
+| v1.0.3 | 2026-12-09 | Ny tæller med dine samlede point: på Tilpas står "Point i alt" øverst, så du kan se, hvor tæt du er på næste slange eller bane, og på slutskærmen er der kommet et kort mere med "point i alt" |
 | v1.0.2 | 2026-12-09 | Ved første besøg viser de gratis slange- og banepakker (Klassisk og Lagune) ikke længere en hængelås, og teksten "låses op ved 0 point" er væk; de er altid ledige, også med en gammel gemt fil |
 | v1.0.1 | 2026-12-09 | På høje telefoner deles den tomme plads over og under sum, bane og bjælker, så de tre hænger sammen, mens piletaster og pause bliver nederst; slutskærmen viser nu "max længde" i stedet for længden ved slut |
 | v1.0.0 | 2026-12-09 | Spilskærm uden header (kun på startskærmen), baner 11/14/17, runden passer altid på skærmen (banen får den plads der er tilbage, piletaster, point og pause på én række, eget landskabs-layout), summen har én fast tekststørrelse der altid passer i boksen, slutskærm med Prøv igen, Tilpas og Menu, ingefær sænker kun til 0,75 på Langsom, saksen klipper der hvor leddene forlader slangen |

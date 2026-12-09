@@ -306,6 +306,18 @@ input[type="range"]:focus-visible {
   font-size: 16px;
 }
 
+.points-line {
+  text-align: center;
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.points-line strong {
+  color: var(--text);
+  font-size: 19px;
+}
+
 .carousel-arrow {
   flex: 0 0 auto;
   font-size: 26px;
@@ -782,6 +794,10 @@ body.in-game #screen-game {
   text-align: center;
   font-size: 14px;
   color: var(--muted);
+}
+
+.end-stats div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .end-stats strong {

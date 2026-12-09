@@ -332,6 +332,7 @@ export class UI {
       <div><strong>${hud.correct}</strong>rigtige svar</div>
       <div><strong>${hud.maxLength}</strong>max længde</div>
       <div><strong>${best}</strong>rekord</div>
+      <div><strong>${state.totalPoints}</strong>point i alt</div>
     `;
     el("overlay-end").hidden = false;
     this.game?.destroy();
@@ -1018,6 +1019,8 @@ export class UI {
 
     el("skin-name").textContent = carouselLabel(skin, skinAt, SKINS.length);
     el("theme-name").textContent = carouselLabel(theme, themeAt, THEMES.length);
+
+    el("customize-points").innerHTML = `Point i alt: <strong>${state.totalPoints}</strong>`;
 
     el<HTMLButtonElement>("skin-prev").disabled = SKINS.length < 2;
     el<HTMLButtonElement>("skin-next").disabled = SKINS.length < 2;
