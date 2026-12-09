@@ -25,6 +25,14 @@ bun run build
 
 The build in `dist/` is a plain static folder — it can be hosted anywhere. `file://` does not work because ES modules need a server.
 
+## Hosting
+
+The game is published on GitHub Pages: https://bjark7834.github.io/snake-mat/
+
+`.github/workflows/deploy.yml` builds the site with Bun and deploys `dist/` on every push to `main`. It can also be started by hand from the Actions tab. `vite.config.ts` sets `base` to `/snake-mat/` for builds, because a project site is served from that path; the dev server keeps `/`.
+
+To publish a new version, run `bun run release …`: the push to `main` deploys it. A deploy takes about a minute, and GitHub can take a few more minutes before the change is visible.
+
 ## Controls
 
 - **Keyboard:** the arrow keys always steer; the four WASD keys can be rebound under Indstillinger → Styring (with a reset button). `Esc`/`Space` to pause, `Enter` to start or play again.
@@ -61,7 +69,7 @@ git switch main                     # back to the newest code
 
 `VERSIONS.md` keeps the human-readable history and the restore instructions.
 
-History is backed up to a private remote, `origin` = https://github.com/Bjark7834/snake-mat, so versions survive losing this computer. `bun run release` pushes `main` and the new tag automatically; push by hand with `git push origin main --tags`.
+History is backed up to a public remote, `origin` = https://github.com/Bjark7834/snake-mat, so versions survive losing this computer. `bun run release` pushes `main` and the new tag automatically; push by hand with `git push origin main --tags`.
 
 On a new machine: `git clone https://github.com/Bjark7834/snake-mat.git && cd snake-mat && bun install`.
 
