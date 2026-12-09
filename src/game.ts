@@ -1,4 +1,5 @@
 import type { GameplayConfig } from "./config";
+import { gingerFactorFor } from "./config";
 import { generateProblem } from "./math";
 import type { SfxName } from "./audio";
 import type { Palette } from "./state";
@@ -81,7 +82,14 @@ export class SnakeGame {
   private scissorsReadyAt = 0;
   /** Movement starts here, so every round opens with a short countdown. */
   private moveFrom = 0;
-  private cutAnim: { start: number; cells: Cell[] } | null = null;
+  /** Cut shown after the scissors: the lost cells and the cut line on the board. */
+  private cutAnim: {
+    start: number;
+    cells: Cell[];
+    cutX: number;
+    cutY: number;
+    angle: number;
+  } | null = null;
   private shakeUntil = 0;
   /** When the debug freeze started; 0 while the round is not frozen. */
   private frozenAt = 0;
@@ -250,7 +258,7 @@ export class SnakeGame {
    * over a short ramp, so the change of pace is smooth instead of jarring.
    */
   private gingerFactor(time: number): number {
-    const factor = this.cfg.gingerSpeedFactor;
+    const factor = gingerFactorFor(this.cfg);
     const duration = this.cfg.gingerDurationMs;
     const startedAt = this.gingerUntil - duration;
     if (time >= this.gingerUntil || time < startedAt) return 1;
@@ -313,7 +321,31 @@ export class SnakeGame {
         if (part) removed.push(part);
       }
       if (!this.reduceMotion && removed.length > 0) {
-        this.cutAnim = { start: now, cells: removed };
+        // The cut line sits between the new tail and the segment that comes
+        // loose next, so the scissors snap where the segments detach.
+        const last = removed[removed.length - 1];
+        const base = this.snake[this.snake.length - 1];
+        let dx = -1;
+        let dy = 0;
+        if (base) {
+          dx = last.x - base.x;
+          dy = last.y - base.y;
+          const len = Math.hypot(dx, dy);
+          if (len > 0) {
+            dx /= len;
+            dy /= len;
+          } else {
+            dx = -1;
+            dy = 0;
+          }
+        }
+        this.cutAnim = {
+          start: now,
+          cells: removed,
+          cutX: last.x + 0.5 - dx * 0.5,
+          cutY: last.y + 0.5 - dy * 0.5,
+          angle: Math.atan2(dy, dx),
+        };
       }
       this.hooks.onSfx("scissors");
       this.pushHud(now, true);
@@ -556,7 +588,7 @@ export class SnakeGame {
 
   /**
    * Scissors are eaten at the tail: the removed segments fade out where they
-   * were and a pair of scissors snaps shut over the cut.
+   * were and a pair of scissors snaps shut on the line where they detach.
    */
   private drawCut(cell: number, now: number): void {
     const anim = this.cutAnim;
@@ -569,9 +601,8 @@ export class SnakeGame {
     }
     const ctx = this.ctx;
     const p = elapsed / life;
-    const first = anim.cells[0];
-    const cx = first.x * cell + cell / 2;
-    const cy = first.y * cell + cell / 2;
+    const cx = anim.cutX * cell;
+    const cy = anim.cutY * cell;
 
     ctx.globalAlpha = Math.max(0, 1 - p * 1.2);
     for (const part of anim.cells) {
@@ -586,14 +617,15 @@ export class SnakeGame {
     ctx.lineWidth = Math.max(2, cell * 0.12);
     ctx.lineCap = "round";
     for (const sign of [-1, 1]) {
+      const a = anim.angle + sign * open;
       ctx.beginPath();
-      ctx.moveTo(cx - cell * 0.55, cy);
-      ctx.lineTo(cx - cell * 0.55 + Math.cos(sign * open) * tip, cy + Math.sin(sign * open) * tip);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * tip, cy + Math.sin(a) * tip);
       ctx.stroke();
     }
     ctx.fillStyle = "#F2705C";
     ctx.beginPath();
-    ctx.arc(cx - cell * 0.55, cy, cell * 0.1, 0, Math.PI * 2);
+    ctx.arc(cx, cy, cell * 0.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }

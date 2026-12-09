@@ -34,13 +34,13 @@ The build in `dist/` is a plain static folder — it can be hosted anywhere. `fi
 
 - Ten difficulty levels, grade 0–9, all answerable in your head (no writing, no calculator).
 - 3 or 5 pineapples on the board, chosen before a round.
-- Board size 14 × 14, 17 × 17 or 20 × 20.
+- Board size 11 × 11, 14 × 14 or 17 × 17.
 - Speed Slow (5 moves/s), Medium (8), Fast (11), constant for the whole round.
 - Every round starts with a short countdown ("Klar") before the snake moves, so you can see the board before it goes.
 - **Hård tilstand** on the start screen: a wrong pineapple ends the round immediately instead of growing the snake.
 - Correct answer: +1 point and one step on the streak bar. Every 5 correct answers the snake grows 1 segment, and only then does the bar reset — a wrong answer never empties it.
 - Wrong pineapple: the snake grows 2 segments.
-- Ginger shot: half speed for 6 s, shown as a bar in the HUD that empties, then a 10 s cooldown. Scissors: the snake loses 3 segments (never below 3) with a short cut animation at the tail.
+- Ginger shot: half speed for 6 s, shown as a bar in the HUD that empties, then a 10 s cooldown. Scissors: the snake loses 3 segments (never below 3) with a short cut animation: the lost segments fade out and the scissors snap shut on the line where they leave the rest of the snake.
 - There is no goal: a round ends only when you crash, so you play until you die.
 - Pineapples, ginger and scissors never spawn in the three cells straight ahead of the head, so nothing can be swallowed before you have time to react.
 - Ginger eases you down to the slower pace and back up again instead of snapping between speeds.

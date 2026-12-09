@@ -102,7 +102,7 @@ function defaultConfig(): GameplayConfig {
   const mobile = typeof window !== "undefined" && window.innerWidth < 700;
   return sanitizeConfig({
     ...DEFAULT_CONFIG,
-    boardSize: mobile ? 14 : 20,
+    boardSize: mobile ? 11 : 17,
   });
 }
 

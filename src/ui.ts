@@ -59,6 +59,9 @@ interface AnswerDemo {
   filled: number;
 }
 
+/** Longest sum the generator can ask, used to pick one text size for all. */
+const LONGEST_QUESTION = "Forholdet 1:2. Hvis den første er 9, hvad er den anden?";
+
 function speedLabel(movesPerSecond: number): string {
   const name = speedNameOf(movesPerSecond);
   return name ? SPEED_LABELS[name] : `${movesPerSecond} træk/s`;
@@ -88,6 +91,8 @@ export class UI {
   private carouselIndex = { skin: -1, theme: -1 };
   /** Debug freeze is on (P was pressed and the round stands still). */
   private frozen = false;
+  /** Text size for the sum; 0 means "measure it again at the next sum". */
+  private questionSize = 0;
 
   mount(): void {
     this.audio.setVolumes({
@@ -97,6 +102,10 @@ export class UI {
     });
     this.applySettings();
     this.bind();
+    const shell = document.querySelector<HTMLElement>(".game-shell");
+    if (shell && typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => this.fitGame()).observe(shell);
+    }
     this.renderLevelPicker();
     this.renderStart();
     el("app-version").textContent = VERSION_LABEL;
@@ -112,6 +121,8 @@ export class UI {
     }
     this.screen = name;
     document.body.classList.toggle("in-game", name === "game");
+    document.body.classList.toggle("in-start", name === "start");
+    if (name === "game") this.fitGame();
     if (name !== "tutorial") this.stopTutorialLoop();
     if (name === "start") this.renderStart();
     if (name === "game") {
@@ -123,6 +134,47 @@ export class UI {
   private applySettings(): void {
     document.body.classList.toggle("larger-text", state.settings.largerText);
     document.body.classList.toggle("reduce-motion", state.settings.reduceMotion);
+    this.fitGame();
+  }
+
+  /**
+   * Gives the board every pixel the rest of the round does not need, so the sum,
+   * the board, both bars, the numbers, the arrows and Pause always fit on the
+   * screen, whatever the window size.
+   */
+  private fitGame(): void {
+    if (this.screen !== "game") return;
+    const shell = document.querySelector<HTMLElement>(".game-shell");
+    if (!shell) return;
+    const width = shell.clientWidth;
+    const height = shell.clientHeight;
+    if (width <= 0 || height <= 0) return;
+
+    const style = getComputedStyle(shell);
+    let room: number;
+    if (style.display === "grid") {
+      // Lying on its side: the board takes the width the rail leaves, and the
+      // full height, because the rail sits next to it instead of under it.
+      const rail = parseFloat(style.getPropertyValue("--rail")) || 232;
+      const columnGap = parseFloat(style.columnGap) || 12;
+      room = Math.min(width - rail - columnGap, height);
+    } else {
+      const gap = parseFloat(style.rowGap) || 8;
+      const rows = Array.from(shell.children).filter(
+        (child): child is HTMLElement => child instanceof HTMLElement && !child.hidden,
+      );
+      const fixed = rows
+        .filter((row) => !row.classList.contains("board-wrap"))
+        .reduce((sum, row) => sum + row.offsetHeight, 0);
+      const gaps = gap * Math.max(0, rows.length - 1);
+      room = Math.min(width, height - fixed - gaps);
+    }
+
+    // Two spare pixels keep rounding from ever needing a scrollbar.
+    room = Math.max(0, room - 2);
+    shell.style.setProperty("--board-size", `${room}px`);
+    this.questionSize = 0;
+    if (this.lastQuestion) this.setQuestion(this.lastQuestion);
   }
 
   private renderStart(): void {
@@ -148,7 +200,8 @@ export class UI {
 
   /**
    * The question card keeps a fixed height, so a long sum can never push the
-   * board around; the text shrinks to fit inside the card instead.
+   * board around. Every sum shares one text size, picked so the longest sum
+   * still fits the card; the size never changes from sum to sum.
    */
   private setQuestion(text: string): void {
     this.lastQuestion = text;
@@ -156,17 +209,30 @@ export class UI {
     card.textContent = text;
     const host = card.parentElement;
     if (!host) return;
-    let size = 40;
+    if (this.questionSize <= 0) this.fitQuestionText();
+    host.style.setProperty("--question-size", `${this.questionSize}px`);
+  }
+
+  /** Largest text size at which the longest possible sum still fits the card. */
+  private fitQuestionText(): void {
+    const card = el("question");
+    const host = card.parentElement;
+    if (!host) return;
+    const keep = card.textContent ?? "";
+    card.textContent = LONGEST_QUESTION;
+    let size = Math.min(34, Math.max(10, Math.round(host.clientWidth / 8)));
     host.style.setProperty("--question-size", `${size}px`);
     let guard = 0;
     while (
-      guard++ < 40 &&
-      size > 15 &&
-      (card.scrollHeight > host.clientHeight || card.scrollWidth > card.clientWidth + 1)
+      guard++ < 60 &&
+      size > 9 &&
+      (card.scrollHeight > host.clientHeight || card.scrollWidth > host.clientWidth + 1)
     ) {
       size -= 1;
       host.style.setProperty("--question-size", `${size}px`);
     }
+    this.questionSize = size;
+    card.textContent = keep;
   }
 
   private renderLevelPicker(): void {
@@ -226,7 +292,7 @@ export class UI {
     });
     this.game.startRound();
 
-    el("hud-level").textContent = String(cfg.level);
+    el("hud-points").textContent = "0";
     el("streak-count").textContent = `0/${cfg.answersPerGrowth}`;
     el("streak-fill").style.width = "0%";
     el("ginger-fill").style.width = "0%";
@@ -235,8 +301,6 @@ export class UI {
 
   private updateHud(h: HudState): void {
     el("hud-points").textContent = String(h.points);
-    el("hud-length").textContent = String(h.length);
-    el("hud-level").textContent = String(h.level);
     el("streak-count").textContent = `${h.streak}/${h.streakGoal}`;
     const pct = h.streakGoal > 0 ? (h.streak / h.streakGoal) * 100 : 0;
     const fill = el("streak-fill");
@@ -491,7 +555,10 @@ export class UI {
         state.settings[toggle.key] = input.checked;
         this.applySettings();
         save();
-        if (this.screen === "game") el("dpad").hidden = !state.settings.dpad;
+        if (this.screen === "game") {
+          el("dpad").hidden = !state.settings.dpad;
+          this.fitGame();
+        }
       });
       row.append(text, input);
       group.append(row);
@@ -1242,7 +1309,12 @@ export class UI {
       this.audio.play("click");
       this.toMenu();
     });
+    // Prøv igen starts a new round at once, with the same settings.
     el("end-again").addEventListener("click", () => {
+      this.audio.play("click");
+      this.startRound();
+    });
+    el("end-customize").addEventListener("click", () => {
       this.audio.play("click");
       this.openSetup();
     });
@@ -1294,7 +1366,10 @@ export class UI {
 
     document.addEventListener("keydown", (event) => this.onKeyDown(event));
     window.addEventListener("resize", () => {
-      if (this.screen === "game" && this.lastQuestion) this.setQuestion(this.lastQuestion);
+      if (this.screen !== "game") return;
+      this.questionSize = 0;
+      this.fitGame();
+      if (this.lastQuestion) this.setQuestion(this.lastQuestion);
     });
   }
 
@@ -1373,7 +1448,7 @@ export class UI {
 
     if (event.key === "Enter" && endOpen) {
       event.preventDefault();
-      this.openSetup();
+      this.startRound();
       return;
     }
     if (event.key === "Enter" && this.screen === "start") {

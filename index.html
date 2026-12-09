@@ -7,7 +7,7 @@
     <title>Snake-mat</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body class="in-start">
     <div id="app">
       <header id="topbar">
         <div class="logo" id="logo">
@@ -116,26 +116,22 @@
                 <div class="gingerbar"><div id="ginger-fill"></div></div>
               </div>
             </div>
-            <div class="hud" id="hud">
-              <div class="hud-block">
-                <span class="hud-label">Point</span><strong id="hud-points">0</strong>
+            <div class="controls-row">
+              <div class="dpad" id="dpad" hidden>
+                <button data-dir="up" aria-label="Op">▲</button>
+                <div class="dpad-row">
+                  <button data-dir="left" aria-label="Venstre">◀</button>
+                  <button data-dir="down" aria-label="Ned">▼</button>
+                  <button data-dir="right" aria-label="Højre">▶</button>
+                </div>
               </div>
-              <div class="hud-block">
-                <span class="hud-label">Længde</span><strong id="hud-length">3</strong>
-              </div>
-              <div class="hud-block">
-                <span class="hud-label">Niveau</span><strong id="hud-level">0</strong>
-              </div>
-            </div>
-            <div class="dpad" id="dpad" hidden>
-              <button data-dir="up" aria-label="Op">▲</button>
-              <div class="dpad-row">
-                <button data-dir="left" aria-label="Venstre">◀</button>
-                <button data-dir="down" aria-label="Ned">▼</button>
-                <button data-dir="right" aria-label="Højre">▶</button>
+              <div class="controls-side">
+                <div class="points" aria-label="Point">
+                  <span class="hud-label">Point</span><strong id="hud-points">0</strong>
+                </div>
+                <button id="btn-pause" class="btn btn-secondary">Pause</button>
               </div>
             </div>
-            <button id="btn-pause" class="btn btn-secondary">Pause</button>
           </div>
         </section>
       </main>
@@ -161,6 +157,7 @@
         <div class="end-stats" id="end-stats"></div>
         <div class="btn-col">
           <button id="end-again" class="btn btn-primary">Prøv igen</button>
+          <button id="end-customize" class="btn">Tilpas</button>
           <button id="end-menu" class="btn">Menu</button>
         </div>
       </div>

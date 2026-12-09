@@ -1,4 +1,4 @@
-export type BoardSize = 14 | 17 | 20;
+export type BoardSize = 11 | 14 | 17;
 export type PineappleCount = 3 | 5;
 export type SpeedName = "slow" | "medium" | "fast";
 
@@ -32,10 +32,10 @@ export const SPEEDS: Record<SpeedName, number> = {
 
 export const SPEED_NAMES: SpeedName[] = ["slow", "medium", "fast"];
 
-export const BOARD_SIZES: BoardSize[] = [14, 17, 20];
+export const BOARD_SIZES: BoardSize[] = [11, 14, 17];
 
 export const DEFAULT_CONFIG: GameplayConfig = {
-  boardSize: 20,
+  boardSize: 17,
   movesPerSecond: SPEEDS.medium,
   pineapples: 3,
   level: 0,
@@ -45,6 +45,7 @@ export const DEFAULT_CONFIG: GameplayConfig = {
   wrongAnswerSegments: 2,
   gingerIntervalMs: 8000,
   gingerDurationMs: 6000,
+  /** Half speed on Mellem and Hurtig; Langsom keeps 0.75, see gingerFactorFor. */
   gingerSpeedFactor: 0.5,
   gingerCooldownMs: 10000,
   scissorsIntervalMs: 20000,
@@ -87,6 +88,15 @@ export function sanitizeConfig(raw: Partial<GameplayConfig> | null | undefined):
     startDelayMs: intClamp(raw.startDelayMs, 0, 5000, d.startDelayMs),
     hardMode: raw.hardMode === true,
   };
+}
+
+/** On Langsom the ginger may never take the snake below three quarters speed. */
+export const GINGER_FACTOR_SLOW = 0.75;
+
+/** The ginger speed factor that actually applies to this config. */
+export function gingerFactorFor(cfg: GameplayConfig): number {
+  if (speedNameOf(cfg.movesPerSecond) !== "slow") return cfg.gingerSpeedFactor;
+  return Math.max(GINGER_FACTOR_SLOW, cfg.gingerSpeedFactor);
 }
 
 export function speedNameOf(movesPerSecond: number): SpeedName | null {

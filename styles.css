@@ -44,8 +44,8 @@ body.larger-text {
   padding: 12px 14px 24px;
 }
 
-/* A round has no header: the sum is the top of the screen. */
-body.in-game #topbar {
+/* Logo, tagline and version live on the start screen only. */
+body:not(.in-start) #topbar {
   display: none;
 }
 
@@ -523,13 +523,32 @@ input[type="range"]:focus-visible {
 
 /* ---------- game ---------- */
 
-/* One centred column: sum, board, the two bars, the numbers, arrows, pause. */
+/* The round fills the window, so nothing ever needs a scroll. */
+body.in-game #app {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+body.in-game #main,
+body.in-game #screen-game {
+  min-height: 0;
+}
+
+body.in-game #screen-game {
+  flex: 1 1 auto;
+}
+
+/* One centred column: sum, board, the two bars, the numbers, arrows, pause.
+   The board width is measured and set by the UI, as a pixel value. */
 .game-shell {
-  --board-size: min(100%, 62vh);
+  --board-size: min(100%, 60vh);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  height: 100%;
+  min-height: 0;
 }
 
 /* The two bars sit side by side and are each half as wide as the board. */
@@ -538,6 +557,7 @@ input[type="range"]:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+  flex: 0 0 auto;
 }
 
 .bar-cell {
@@ -545,7 +565,10 @@ input[type="range"]:focus-visible {
 }
 
 .question-card {
-  width: var(--board-size);
+  /* At least wide enough for a readable sum, up to the full width. */
+  width: min(100%, max(var(--board-size), 240px));
+  /* Never squeezed: the board gives up space instead. */
+  flex: 0 0 auto;
   background: var(--panel);
   border-radius: var(--radius);
   padding: 8px 14px;
@@ -570,6 +593,7 @@ input[type="range"]:focus-visible {
 
 .board-wrap {
   position: relative;
+  flex: 0 0 auto;
   width: var(--board-size);
   display: flex;
   justify-content: center;
@@ -583,14 +607,6 @@ input[type="range"]:focus-visible {
   touch-action: none;
   display: block;
   background: #1e4b54;
-}
-
-.hud {
-  width: var(--board-size);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  align-items: stretch;
 }
 
 .hud-block {
@@ -644,8 +660,46 @@ input[type="range"]:focus-visible {
   transition: width 0.1s linear;
 }
 
+/* Arrows, points and Pause sit on the bottom edge, in the thumb zone. */
+.controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: auto;
+  flex: 0 0 auto;
+}
+
+/* Points above Pause, to the right of the arrows. */
+.controls-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  line-height: 1.1;
+}
+
+.points strong {
+  font-size: 18px;
+}
+
 #btn-pause {
-  width: min(100%, 260px);
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 12px;
+  font-size: 15px;
 }
 
 .dpad {
@@ -733,14 +787,116 @@ input[type="range"]:focus-visible {
   font-size: 22px;
 }
 
+/* ---------- phone screens: a little tighter, so nothing needs a scroll ---------- */
+
+@media (max-width: 819px) {
+  #app {
+    padding-bottom: 16px;
+  }
+
+  .game-shell {
+    gap: 8px;
+  }
+
+  .question-card {
+    height: 68px;
+  }
+
+  .hud-block {
+    padding: 6px 8px;
+  }
+
+  .hud-block strong {
+    font-size: 18px;
+  }
+
+  .dpad {
+    gap: 6px;
+  }
+
+  .dpad button {
+    height: 46px;
+  }
+}
+
+/* ---------- short, wide screens (a phone on its side) ---------- */
+
+@media (max-height: 620px) and (min-width: 620px) {
+  body.in-game #app {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* Board on the left, everything else in a rail beside it. */
+  .game-shell {
+    --rail: 232px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    grid-template-rows: repeat(4, auto);
+    grid-template-areas:
+      "board sum"
+      "board bars"
+      "board controls"
+      "board controls";
+    gap: 6px 12px;
+    align-content: center;
+    justify-items: center;
+  }
+
+  .question-card {
+    grid-area: sum;
+    width: var(--rail);
+    height: 52px;
+  }
+
+  .board-wrap {
+    grid-area: board;
+    width: 100%;
+    height: 100%;
+  }
+
+  .bar-row {
+    grid-area: bars;
+    width: var(--rail);
+    gap: 8px;
+  }
+
+  .controls-row {
+    grid-area: controls;
+    align-self: end;
+    gap: 8px;
+  }
+
+  .dpad {
+    gap: 6px;
+  }
+
+  .hud-block {
+    padding: 4px 8px;
+  }
+
+  .hud-block strong {
+    font-size: 16px;
+  }
+
+  .hud-label {
+    font-size: 10px;
+  }
+
+  .dpad button {
+    width: 54px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  #btn-pause {
+    min-height: 40px;
+  }
+}
+
 /* ---------- larger screens ---------- */
 
 @media (min-width: 820px) {
-  /* Leave room for the bars, the numbers, the arrows and the pause button. */
-  .game-shell {
-    --board-size: min(100%, calc(100vh - 480px));
-  }
-
   #screen-start,
   #screen-settings,
   #screen-tutorial,
